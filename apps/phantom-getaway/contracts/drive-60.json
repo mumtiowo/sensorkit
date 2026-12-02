@@ -1,0 +1,11 @@
+{
+  "contract_id": "pg-drive-60",
+  "title": "Drive 60 cm straight",
+  "description": "A second distance, to prove the fix generalises instead of being tuned to 100 cm.",
+  "run": {"mode": 0, "a": 60},
+  "requirements": [
+    {"metric": "distance_cm", "expected": 60, "tolerance": 4},
+    {"metric": "lateral_cm", "expected": 0, "tolerance": 4},
+    {"metric": "heading_error_deg", "expected": 0, "tolerance": 8}
+  ]
+}

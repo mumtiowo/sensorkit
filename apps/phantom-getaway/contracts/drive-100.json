@@ -1,0 +1,11 @@
+{
+  "contract_id": "pg-drive-100",
+  "title": "Drive 100 cm straight into the garage",
+  "description": "From the start line, drive 100 cm forward, stay on the straight path and face forward when stopped.",
+  "run": {"mode": 0, "a": 100},
+  "requirements": [
+    {"metric": "distance_cm", "expected": 100, "tolerance": 5},
+    {"metric": "lateral_cm", "expected": 0, "tolerance": 4},
+    {"metric": "heading_error_deg", "expected": 0, "tolerance": 8}
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "contract_id": "hc-one-cycle",
+  "title": "One green-yellow-red cycle with exact timings",
+  "description": "Green stays on for 5 s, then yellow for 2 s, then red for 5 s. Only one light is on at a time.",
+  "run": {"mode": 0, "a": 1},
+  "requirements": [
+    {"metric": "green_s", "expected": 5.0, "tolerance": 0.3},
+    {"metric": "yellow_s", "expected": 2.0, "tolerance": 0.3},
+    {"metric": "red_s", "expected": 5.0, "tolerance": 0.3},
+    {"metric": "overlap_s", "max": 0.2},
+    {"metric": "sequence_ok", "equals": true}
+  ]
+}

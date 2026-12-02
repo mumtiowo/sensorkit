@@ -1,0 +1,45 @@
+{
+  "name": "phantom-getaway",
+  "title": "Phantom Getaway",
+  "description": "A two-motor robot car that must drive a set distance and stop inside the garage. SensorKit measures position and heading with an overhead camera.",
+  "firmware": {
+    "sketch": "firmware/phantom_getaway",
+    "fqbn": "esp32:esp32:esp32",
+    "tunables": "firmware/phantom_getaway/app_config.h",
+    "behaviour": "firmware/phantom_getaway/app_logic.h",
+    "modes": {
+      "0": "test drive: a = distance in cm",
+      "1": "calibration drive: a = left PWM, b = right PWM, c = duration in ms"
+    }
+  },
+  "scene": {
+    "dictionary": "DICT_4X4_50",
+    "reference_marker_size_cm": 10,
+    "reference_markers": {
+      "0": [0, 0],
+      "1": [130, 0],
+      "2": [130, 70],
+      "3": [0, 70]
+    }
+  },
+  "measurement": {
+    "type": "planar_motion",
+    "marker_id": 4,
+    "marker_size_cm": 8,
+    "position_uncertainty_cm": 1.0,
+    "heading_uncertainty_deg": 2.0,
+    "settle_s": 0.4,
+    "pre_roll_s": 0.8,
+    "post_roll_s": 1.0,
+    "max_run_s": 10
+  },
+  "calibration": {
+    "drive": {
+      "type": "differential_drive",
+      "track_width_cm": 13,
+      "levels": [200, 150],
+      "duration_ms": 1500,
+      "base_pwm": 180
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "SensorKit: compile firmware on save",
+      "trigger": "PostFileSave",
+      "description": "When app firmware is saved, compiles it for the virtual rig and reminds the agent that compiling is not testing.",
+      "matcher": "apps[\\\\/][^\\\\/]+[\\\\/]firmware[\\\\/].*\\.(h|ino|cpp)$",
+      "action": {
+        "type": "command",
+        "command": "python scripts/kiro_hooks/firmware_check.py",
+        "timeout": 120
+      }
+    }
+  ]
+}

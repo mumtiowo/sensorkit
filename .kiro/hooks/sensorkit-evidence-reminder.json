@@ -1,0 +1,15 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "SensorKit: no success claims without a PASS",
+      "trigger": "Stop",
+      "description": "When the agent finishes a turn, checks whether each app's current firmware has a PASS run. If not, the agent must run the test or say the firmware is untested.",
+      "action": {
+        "type": "command",
+        "command": "python scripts/kiro_hooks/evidence_reminder.py",
+        "timeout": 30
+      }
+    }
+  ]
+}

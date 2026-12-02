@@ -1,0 +1,23 @@
+# Tasks: SensorKit core skeleton
+
+- [x] 1. Device protocol library `sensorkit/firmware/SensorKitDevice` (/info /run /stop /status /log, serial fallback, AP fallback) — R5, R9
+- [x] 2. Host harness `sensorkit/sim/host/harness.cpp` that runs unchanged `app_logic.h` on a virtual 1 ms clock — R8.1
+- [x] 3. Contracts with ledger, read-only lock, versioning, tamper detection (`core/contract.py`) — R1
+  - [x] 3.1 Tests: lock/verify, tamper, forged lock, versioning, invalid requirements (`tests/test_contract.py`)
+- [x] 4. Camera sources, ArUco detection, plane fit, marker pose (`core/camera.py`) — R2.1
+- [x] 5. Measurements `planar_motion` and `light_timing` with uncertainty and intent-vs-observed (`core/measurement.py`) — R2, R5
+  - [x] 5.1 Tests on rendered frames with known ground truth (`tests/test_measurement.py`)
+  - [x] 5.2 PBT P4 segmentation
+- [x] 6. Verdict (`core/verdict.py`) — R3
+  - [x] 6.1 PBT P1–P3 (`tests/test_verdict.py`)
+- [x] 7. Firmware compile/upload for `virtual` and `esp32`, firmware hash, stale checks (`core/firmware.py`) — R4
+- [x] 8. Runner with pre/post-roll capture and stop-on-error (`core/runner.py`) — R9.1
+- [x] 9. Evidence store and overlay/timeline images (`core/evidence.py`) — R6
+- [x] 10. Differential-drive calibration (`core/calibration.py`)
+- [x] 11. Virtual rig: physics, renderer, HTTP server (`sensorkit/sim`) — R8
+- [x] 12. MCP server (`sensorkit/mcp_server`) — R7.1
+- [x] 13. Dashboard and CLI — approve, live camera, stop
+- [x] 14. Hooks: guard protected files, compile on save, evidence reminder — R7.3
+- [x] 15. Kiro Power `kiro_power/power-sensorkit` — R7.2
+- [x] 16. End-to-end test over MCP on the virtual rig (`tests/test_e2e_virtual.py`)
+- [ ] 17. Repeat the FAIL → FIX → PASS loop on the real car and traffic light

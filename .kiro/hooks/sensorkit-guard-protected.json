@@ -1,0 +1,15 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "SensorKit: protect contracts, evidence and verdict code",
+      "trigger": "PreToolUse",
+      "description": "Blocks agent writes to .sensorkit/, the SensorKit core, the rig profile and these hooks, so the agent cannot change how its own work is graded.",
+      "action": {
+        "type": "command",
+        "command": "python scripts/kiro_hooks/guard_protected.py",
+        "timeout": 15
+      }
+    }
+  ]
+}

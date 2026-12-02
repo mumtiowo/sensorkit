@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sensorkit"
+version = "0.1.0"
+description = "Physical test framework that lets Kiro verify firmware against camera measurements of real hardware."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.10"
+dependencies = [
+  "numpy>=1.24",
+  "opencv-contrib-python>=4.8",
+  "mcp>=2.1,<3",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "hypothesis>=6.100"]
+
+[project.scripts]
+sensorkit = "sensorkit.cli:main"
+sensorkit-mcp = "sensorkit.mcp_server.server:main"
+
+[tool.setuptools.packages.find]
+include = ["sensorkit*"]
+
+[tool.setuptools.package-data]
+sensorkit = [
+  "dashboard/*.html",
+  "sim/host/*.cpp",
+  "firmware/SensorKitDevice/library.properties",
+  "firmware/SensorKitDevice/src/*",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["e2e: full loop on the virtual rig (about 90 seconds)"]

@@ -1,0 +1,23 @@
+# SensorKit local state (contracts ledger, evidence, builds) - per bench, not source
+.sensorkit/
+
+# Generated at compile time: firmware hash and Wi-Fi credentials
+sk_generated.h
+apps/*/firmware/*/build/
+
+# Local toolchains
+.tools/
+
+# Python
+__pycache__/
+*.pyc
+*.egg-info/
+.pytest_cache/
+.hypothesis/
+.venv/
+build/
+dist/
+
+# OS / editors
+.DS_Store
+Thumbs.db

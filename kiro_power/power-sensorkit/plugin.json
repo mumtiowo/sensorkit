@@ -1,0 +1,9 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "sensorkit",
+  "version": "0.1.0",
+  "description": "Physical testing for firmware: Kiro runs ESP32 code on real or virtual hardware, a camera measures what happened, and SensorKit returns PASS, FAIL or INCONCLUSIVE.",
+  "author": { "name": "SensorKit contributors" },
+  "keywords": ["sensorkit", "esp32", "arduino", "firmware", "hardware test", "robot", "motor", "led", "camera", "aruco", "physical test", "calibration"],
+  "license": "MIT"
+}

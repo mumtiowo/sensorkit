@@ -1,0 +1,40 @@
+{
+  "name": "haunted-crossing",
+  "title": "Haunted Crossing",
+  "description": "A traffic light that must run green, yellow, red with exact timings. SensorKit watches the physical LEDs with a camera and times them.",
+  "firmware": {
+    "sketch": "firmware/haunted_crossing",
+    "fqbn": "esp32:esp32:esp32",
+    "tunables": "firmware/haunted_crossing/app_config.h",
+    "behaviour": "firmware/haunted_crossing/app_logic.h",
+    "modes": {
+      "0": "test run: a = number of green-yellow-red cycles"
+    }
+  },
+  "scene": {
+    "dictionary": "DICT_4X4_50",
+    "reference_marker_size_cm": 6,
+    "reference_markers": {
+      "0": [0, 0],
+      "1": [40, 0],
+      "2": [40, 50],
+      "3": [0, 50]
+    }
+  },
+  "measurement": {
+    "type": "light_timing",
+    "lights": {
+      "red": {"center": [20, 37], "radius_cm": 3.0},
+      "yellow": {"center": [20, 25], "radius_cm": 3.0},
+      "green": {"center": [20, 13], "radius_cm": 3.0}
+    },
+    "expected_sequence": ["green", "yellow", "red"],
+    "timing_uncertainty_s": 0.08,
+    "min_segment_s": 0.25,
+    "min_contrast": 25,
+    "lit_threshold": 150,
+    "pre_roll_s": 0.8,
+    "post_roll_s": 1.0,
+    "max_run_s": 40
+  }
+}

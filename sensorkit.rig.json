@@ -1,0 +1,60 @@
+{
+  "active_profile": "virtual",
+  "profiles": {
+    "virtual": {
+      "description": "Virtual rig on this PC. Start it with: python -m sensorkit sim",
+      "target": "virtual",
+      "sim_url": "http://127.0.0.1:8765",
+      "sim": {
+        "port": 8765,
+        "apps": {
+          "phantom-getaway": {
+            "kind": "car",
+            "start_pose": [15, 35, 0],
+            "garage": [115, 35, 26, 22],
+            "seed": 7,
+            "drive": {"gain_left": 1.0, "gain_right": 0.893}
+          },
+          "haunted-crossing": {
+            "kind": "lights",
+            "active_low": true,
+            "seed": 11
+          }
+        }
+      },
+      "apps": {
+        "phantom-getaway": {
+          "device_url": "http://127.0.0.1:8765/dev/phantom-getaway",
+          "camera": "http://127.0.0.1:8765/cam/phantom-getaway/shot.jpg",
+          "reset_url": "http://127.0.0.1:8765/sim/reset/phantom-getaway",
+          "fps": 20
+        },
+        "haunted-crossing": {
+          "device_url": "http://127.0.0.1:8765/dev/haunted-crossing",
+          "camera": "http://127.0.0.1:8765/cam/haunted-crossing/shot.jpg",
+          "fps": 20
+        }
+      }
+    },
+    "real": {
+      "description": "Real ESP32 boards and a phone camera. Edit the addresses to match your network.",
+      "target": "esp32",
+      "apps": {
+        "phantom-getaway": {
+          "device_url": "http://phantom-getaway.local",
+          "camera": "http://192.168.1.50:8080/shot.jpg",
+          "upload_port": "COM5",
+          "fps": 15,
+          "timeout_s": 3
+        },
+        "haunted-crossing": {
+          "device_url": "http://haunted-crossing.local",
+          "camera": "http://192.168.1.50:8080/shot.jpg",
+          "upload_port": "COM6",
+          "fps": 15,
+          "timeout_s": 3
+        }
+      }
+    }
+  }
+}
