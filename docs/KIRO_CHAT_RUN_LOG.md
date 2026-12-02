@@ -47,3 +47,30 @@ can find the same bug again.
 - **Stop hook** (`sensorkit-evidence-reminder`) is expected to fire after the
   firmware is restored, because the restored first draft only has a FAIL run.
   That is correct: the restored code really is untested-to-pass.
+  It fired on every following turn, which is correct but repetitive.
+
+# In-chat SensorKit loop: Haunted Crossing on the virtual rig
+
+Same session, guard hook on, rig profile `virtual`.
+
+| Step | Tool | Result |
+|---|---|---|
+| 1 | `rig_status` | markers 0–3 visible; all three lights read brightness ~254 with no firmware flashed (first hint of an active-low module) |
+| 2 | `create_contract_from_template` | draft `hc-one-cycle` v1 |
+| 3 | `compile_firmware`, `upload_firmware` | first draft `adac8647e94d` (`LED_ACTIVE_LOW 0`), uploaded while waiting for approval (no test run) |
+| 4 | (chat) | Kiro asked for approval; the developer replied "approved" |
+| 5 | `approve_contract` | locked, sha256 `494127d8…` |
+| 6 | `run_physical_test` | **FAIL**, run `20261203-002027`: no single light was ever seen alone; two lights on together for 12.0 s; sequence wrong |
+| 7 | diagnosis | `intent_vs_observed`: GREEN → camera saw red+yellow, YELLOW → red+green, RED → yellow+green. Every phase is the exact inverse, so timing logic is right and the LED polarity is wrong |
+| 8 | file edit, then compile, then upload (separate steps) | `LED_ACTIVE_LOW 1`, firmware `9acee2f8aeb4` |
+| 9 | `run_physical_test` | **PASS**, run `20261203-002130`: green 5.04 s, yellow 2.02 s, red 4.95 s, overlap 0 s, order correct; every firmware phase matched the camera |
+
+Afterwards `app_config.h` was restored to the first draft for the demo.
+
+Observations:
+- The diagnosis came only from `intent_vs_observed`. The per-light durations were all
+  "never observed", which alone would not have explained the bug.
+- Applying the lesson from the car run, the edit and the compile were done as separate
+  steps; the hash changed as expected on the first try.
+- The developer's approval said "approved" without a name; Kiro used the name given for the
+  earlier contracts in the same chat ("mumtio").
