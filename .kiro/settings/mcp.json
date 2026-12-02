@@ -1,0 +1,22 @@
+{
+  "mcpServers": {
+    "sensorkit": {
+      "command": "python",
+      "args": ["-m", "sensorkit.mcp_server"],
+      "disabled": false,
+      "autoApprove": [
+        "rig_status",
+        "list_sensorkit_apps",
+        "list_contracts",
+        "get_contract",
+        "get_test_result",
+        "list_test_results",
+        "observe_scene",
+        "compile_firmware",
+        "create_contract",
+        "create_contract_from_template",
+        "stop_test"
+      ]
+    }
+  }
+}
