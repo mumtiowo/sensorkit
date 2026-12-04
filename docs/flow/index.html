@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>How SensorKit works</title>
+<style>
+  @font-face { font-family: "IBM Plex Sans"; font-weight: 100 700; src: url("../tryout/fonts/ibm-plex-sans-latin.woff2") format("woff2"); }
+  :root { --ink: #121212; --sub: #5f5f66; --line: #2a2a2e; --blue: #2f6fe4; --blue-bg: #eaf1fe; --blue-ink: #1d56b8;
+          --red: #d63c3c; --red-bg: #fcecec; --green: #23924a; --paper: #fafaf7; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); font-family: "IBM Plex Sans", system-ui, sans-serif; color: var(--ink); }
+  .canvas { position: relative; width: 1260px; margin: 0 auto; }
+  h1 { position: absolute; left: 40px; top: 40px; margin: 0; font-size: 38px; font-weight: 700; letter-spacing: -0.02em; }
+  .power { position: absolute; left: 190px; top: 106px; display: flex; align-items: center; gap: 10px; font-size: 14.5px; color: var(--sub); }
+  .row { position: absolute; left: 40px; }
+  .row b { display: block; font-size: 30px; font-weight: 700; color: var(--blue); line-height: 1; }
+  .row span { display: block; margin-top: 8px; font-size: 12px; font-weight: 500; letter-spacing: .12em; color: var(--sub); }
+  .box { position: absolute; display: flex; flex-direction: column; align-items: center; text-align: center;
+         background: #fff; border: 1.5px solid var(--line); border-radius: 10px; padding: 12px 12px 12px; }
+  .box strong { font-size: 18px; font-weight: 600; }
+  .box > small { margin-top: 3px; font-size: 13px; color: var(--sub); line-height: 1.35; }
+  .pill { border-radius: 30px; }
+  .dark { background: var(--ink); border-color: var(--ink); color: #fff; }
+  .dark > small { color: #c9c9cf; }
+  .agent { background: var(--blue-bg); border-color: var(--blue); }
+  .agent strong { color: var(--blue-ink); }
+  .outline { border-color: var(--blue); }
+  .guard { background: var(--red-bg); border: 1.5px dashed var(--red); }
+  .guard strong { color: var(--red); }
+  .heavy { border-width: 2px; }
+  .chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; margin-top: 10px; }
+  .chip { font-size: 11.5px; line-height: 1; padding: 5px 7px; border-radius: 5px; white-space: nowrap; border: 1px solid transparent; }
+  .chip b { font-weight: 700; margin-right: 4px; }
+  .mcp { background: #efe9ff; color: #4f30b8; border-color: #d9cdfb; }
+  .hook { background: #fff1e0; color: #94510a; border-color: #f3d3ad; }
+  .steer { background: #e2f5f2; color: #0d685c; border-color: #b9e3dc; }
+  .spec { background: #edf0f5; color: #34425e; border-color: #d3d9e4; }
+  .agentc { background: #e5eeff; color: #1d56b8; border-color: #c4d6fb; }
+  .pbt { background: #e6f5eb; color: #1c7039; border-color: #bfe3cb; }
+  .powerc { background: #fde8f2; color: #9c2f68; border-color: #f4c5dc; }
+  .kiro { background: #f0f0f2; color: #3b3b42; border-color: #dcdce1; }
+  .label { position: absolute; display: flex; gap: 5px; align-items: center; }
+  .label > span { font-size: 12.5px; font-weight: 500; color: #4a4a50; margin-right: 4px; }
+  svg { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+  svg text { font-family: "IBM Plex Sans", system-ui, sans-serif; font-size: 12.5px; font-weight: 500; }
+  .legend { position: absolute; left: 40px; display: flex; flex-wrap: wrap; gap: 10px 18px; font-size: 13.5px; color: var(--sub); align-items: center; width: 1180px; }
+  .legend .chip { margin-right: 6px; }
+</style>
+</head>
+<body>
+<div class="canvas" id="flow">
+  <h1>Overall hardware creation loop with SensorKit</h1>
+  <div class="power">The MCP server, the steering and 3 skills install into Kiro in one step with the Kiro Power
+    <span class="chip powerc"><b>POWER</b>power-sensorkit</span></div>
+</div>
+<script>
+  // Each node: [id, left, top, width, classes, title, subtitle, chips]; chip = [kind, label, text]
+  const NODES = [
+    ["dev", 190, 180, 250, "pill dark", "Developer", "asks Kiro in one sentence", [
+      ["kiro", "", "Kiro IDE chat"], ["powerc", "SKILL", "physical-test-loop"]]],
+    ["draft", 490, 180, 330, "agent", "Kiro", "drafts the test, then waits for you", [
+      ["mcp", "MCP", "rig_status"], ["mcp", "MCP", "create_contract_from_template"],
+      ["spec", "SPEC", "acceptance criteria → contract"], ["steer", "STEERING", "contracts are the developer's"]]],
+    ["lock", 870, 180, 280, "", "Locked test", "you approve it; SHA-256 in the ledger", [
+      ["mcp", "MCP", "approve_contract"], ["hook", "HOOK", "guard protects it"]]],
+
+    ["build", 190, 450, 720, "agent", "Kiro writes the firmware", "behaviour in app_logic.h, tunable values in app_config.h, pins in the .ino", [
+      ["powerc", "SKILL", "add-hardware-app"], ["steer", "STEERING", "firmware-conventions"], ["steer", "STEERING", "structure"],
+      ["hook", "HOOK", "compile on save"], ["mcp", "MCP", "compile_firmware"], ["mcp", "MCP", "upload_firmware"]]],
+
+    ["test", 190, 680, 290, "heavy", "Physical test", "board runs the firmware, the camera measures, Python decides", [
+      ["mcp", "MCP", "run_physical_test"], ["pbt", "PBT", "8 property tests on the verdict"], ["kiro", "", "real ESP32 or virtual rig"]]],
+    ["fix", 580, 680, 330, "agent", "hardware-fixer agent", "reads firmware vs camera, calibrates, edits app_config.h only", [
+      ["agentc", "AGENT", "custom, write-limited"], ["mcp", "MCP", "calibrate_component"],
+      ["steer", "STEERING", "firmware-conventions"]]],
+    ["blocked", 990, 688, 160, "guard", "Blocked", "edits to tests or grader", [
+      ["hook", "HOOK", "PreToolUse guard"]]],
+
+    ["pass", 190, 970, 290, "", "PASS", "same locked test, with a run id", [
+      ["steer", "STEERING", "evidence before claims"]]],
+    ["second", 580, 970, 330, "outline", "Second test", "another distance: the fix generalises", [
+      ["mcp", "MCP", "run_physical_test"], ["steer", "STEERING", "test a second distance"]]],
+    ["evidence", 990, 925, 230, "pill", "Evidence saved", "images, timeline, data", [
+      ["mcp", "MCP", "get_test_result"]]],
+    ["report", 990, 1050, 230, "pill", "Kiro reports run ids", "never \"it works\" without a PASS", [
+      ["hook", "HOOK", "Stop evidence check"]]],
+  ];
+  const ROWS = [["1", "ASK", 196], ["2", "BUILD", 474], ["3", "TEST AND FIX", 700], ["4", "PROVE", 990]];
+
+  const canvas = document.getElementById("flow");
+  const chipHtml = ([kind, label, text]) => `<span class="chip ${kind}">${label ? `<b>${label}</b>` : ""}${text}</span>`;
+  ROWS.forEach(([n, name, top]) => canvas.insertAdjacentHTML("beforeend", `<div class="row" style="top:${top}px"><b>${n}</b><span>${name}</span></div>`));
+  NODES.forEach(([id, x, y, w, cls, title, sub, chips]) => {
+    canvas.insertAdjacentHTML("beforeend", `<div class="box ${cls}" id="${id}" style="left:${x}px;top:${y}px;width:${w}px"><strong>${title}</strong><small>${sub}</small><div class="chips">${chips.map(chipHtml).join("")}</div></div>`);
+  });
+
+  // Geometry from the rendered boxes.
+  const R = {};
+  NODES.forEach(([id]) => { const e = document.getElementById(id); R[id] = { x: e.offsetLeft, y: e.offsetTop, w: e.offsetWidth, h: e.offsetHeight }; });
+  const right = (id) => R[id].x + R[id].w, bottom = (id) => R[id].y + R[id].h, cx = (id) => R[id].x + R[id].w / 2;
+  const paths = [], texts = [];
+  const line = (d, color, opts = "") => paths.push(`<path d="${d}" stroke="${color}" marker-end="url(#m${color.slice(1)})" ${opts}/>`);
+  const G = "#4a4a50", RED = "#d63c3c", GR = "#23924a";
+
+  // Row 1: straight arrows at a shared height.
+  const r1 = R.dev.y + 34;
+  line(`M${right("dev") + 2} ${r1}H${R.draft.x - 4}`, G);
+  line(`M${right("draft") + 2} ${r1}H${R.lock.x - 4}`, G);
+  // Locked test down into the build step, then build down to the physical test.
+  const by = R.build.y + R.build.h / 2;
+  line(`M${cx("lock")} ${bottom("lock") + 2}V${by - 8}Q${cx("lock")} ${by} ${cx("lock") - 8} ${by}H${right("build") + 4}`, G);
+  texts.push(`<text x="${cx("lock") + 12}" y="${(bottom("lock") + by) / 2 + 4}" fill="${G}">locked first, then code</text>`);
+  line(`M${cx("test")} ${bottom("build") + 2}V${R.test.y - 4}`, G);
+  texts.push(`<text x="${cx("test") + 12}" y="${(bottom("build") + R.test.y) / 2 + 4}" fill="${G}">compile and upload</text>`);
+
+  // Row 2: FAIL to the agent, retest back, guard to the right.
+  const r2a = R.test.y + 30, r2b = R.test.y + 62;
+  line(`M${right("test") + 2} ${r2a}H${R.fix.x - 4}`, RED);
+  texts.push(`<text x="${(right("test") + R.fix.x) / 2}" y="${r2a - 8}" fill="${RED}" text-anchor="middle">FAIL</text>`);
+  line(`M${R.fix.x - 2} ${r2b}H${right("test") + 6}`, G);
+  texts.push(`<text x="${(right("test") + R.fix.x) / 2}" y="${r2b + 18}" fill="${G}" text-anchor="middle">retest</text>`);
+  const r2c = R.blocked.y + 30;
+  line(`M${right("fix") + 2} ${r2c}H${R.blocked.x - 4}`, RED, 'stroke-dasharray="5 4"');
+  texts.push(`<text x="${(right("fix") + R.blocked.x) / 2}" y="${r2c - 8}" fill="${RED}" text-anchor="middle">edits a test</text>`);
+
+  // PASS down.
+  line(`M${cx("test")} ${bottom("test") + 2}V${R.pass.y - 4}`, GR);
+  texts.push(`<text x="${cx("test") + 14}" y="${(bottom("test") + R.pass.y) / 2 + 4}" fill="${GR}">every check passes</text>`);
+
+  // Row 3.
+  const r3 = R.pass.y + 34;
+  line(`M${right("pass") + 2} ${r3}H${R.second.x - 4}`, G);
+  const fx = right("second") + 36, e = R.evidence.y + 30, rp = R.report.y + 30;
+  paths.push(`<path d="M${right("second") + 2} ${r3}H${fx - 8}Q${fx} ${r3} ${fx} ${r3 - 8}V${e + 8}Q${fx} ${e} ${fx + 8} ${e}H${R.evidence.x - 4}" stroke="${G}" marker-end="url(#m4a4a50)"/>`);
+  paths.push(`<path d="M${fx} ${r3}V${rp - 8}Q${fx} ${rp} ${fx + 8} ${rp}H${R.report.x - 4}" stroke="${G}" marker-end="url(#m4a4a50)"/>`);
+
+  const height = Math.max(...NODES.map(([id]) => bottom(id))) + 150;
+  canvas.style.height = height + "px";
+  const marker = (c) => `<marker id="m${c.slice(1)}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="${c}"/></marker>`;
+  canvas.insertAdjacentHTML("beforeend", `<svg width="1260" height="${height}" aria-hidden="true"><defs>${[G, RED, GR].map(marker).join("")}</defs>
+    <g fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${paths.join("")}</g><g>${texts.join("")}</g></svg>`);
+
+
+  canvas.insertAdjacentHTML("beforeend", `<div class="legend" style="top:${height - 90}px">
+    <span>${chipHtml(["mcp", "MCP", "tool"])}SensorKit MCP server, 15 tools</span>
+    <span>${chipHtml(["hook", "HOOK", "trigger"])}agent hooks that enforce the rules</span>
+    <span>${chipHtml(["steer", "STEERING", "rule"])}steering docs Kiro always follows</span>
+    <span>${chipHtml(["spec", "SPEC", ""])}requirements that become tests</span>
+    <span>${chipHtml(["agentc", "AGENT", ""])}custom agent</span>
+    <span>${chipHtml(["pbt", "PBT", ""])}property-based tests</span>
+    <span>${chipHtml(["powerc", "POWER", ""])}Kiro Power and skills</span></div>`);
+</script>
+</body>
+</html>

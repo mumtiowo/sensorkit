@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Hardware development with and without SensorKit</title>
+<style>
+  @font-face { font-family: "IBM Plex Sans"; font-weight: 100 700; src: url("../tryout/fonts/ibm-plex-sans-latin.woff2") format("woff2"); }
+  :root { --ink: #121212; --sub: #5f5f66; --line: #2a2a2e; --soft: #cfcfd4;
+          --blue: #2f6fe4; --blue-bg: #eaf1fe; --blue-ink: #1d56b8; --red: #d63c3c; --red-bg: #fcecec; --red-line: #e8a9a9;
+          --green: #23924a; --green-bg: #e8f6ed; --paper: #fafaf7; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); font-family: "IBM Plex Sans", system-ui, sans-serif; color: var(--ink); }
+  .canvas { position: relative; width: 1240px; margin: 0 auto; }
+  h1 { position: absolute; left: 40px; top: 40px; margin: 0; font-size: 38px; font-weight: 700; letter-spacing: -0.02em; }
+  .lede { position: absolute; left: 40px; top: 96px; margin: 0; font-size: 17px; color: var(--sub); }
+  .lane { position: absolute; top: 150px; text-align: center; }
+  .lane b { display: block; font-size: 22px; font-weight: 700; }
+  .lane span { display: block; margin-top: 2px; font-size: 15px; color: var(--sub); }
+  .lane.with b { color: var(--blue); }
+  .stage { position: absolute; left: 40px; width: 200px; display: flex; align-items: center; gap: 12px; }
+  .stage b { font-size: 24px; font-weight: 700; color: var(--blue); width: 30px; }
+  .stage span { font-size: 15px; font-weight: 600; line-height: 1.25; }
+  .box { position: absolute; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center;
+         background: #fff; border: 1.5px solid var(--soft); border-radius: 10px; padding: 6px 14px; font-size: 15px; line-height: 1.3; color: #2c2c31; }
+  .box small { font-size: 12.5px; color: var(--sub); margin-top: 2px; }
+  .you { background: var(--red-bg); border-color: var(--red-line); color: #5a1f1f; }
+  .you small { color: #8a4a4a; }
+  .kiro { background: var(--blue-bg); border-color: var(--blue); color: var(--blue-ink); font-weight: 600; }
+  .kiro small { font-weight: 400; color: #4a6aa8; }
+  .end-bad { background: var(--red-bg); border: 1.5px dashed var(--red); color: var(--red); font-weight: 600; }
+  .end-good { background: var(--green-bg); border-color: var(--green); color: #145c2e; font-weight: 600; }
+  .end-good small { color: #3d7a52; font-weight: 400; }
+  svg { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+  svg text { font-family: "IBM Plex Sans", system-ui, sans-serif; font-size: 12.5px; font-weight: 500; }
+  .legend { position: absolute; left: 40px; display: flex; gap: 28px; font-size: 14px; color: var(--sub); align-items: center; }
+  .legend i { display: inline-block; width: 22px; height: 14px; border-radius: 4px; vertical-align: -2px; margin-right: 8px; border: 1.5px solid; }
+</style>
+</head>
+<body>
+<div class="canvas" id="compare">
+  <h1>Building hardware, start to finish.</h1>
+  <p class="lede">Every stage of a hardware project, without and with SensorKit.</p>
+  <div class="lane" style="left:270px;width:420px"><b>Without SensorKit</b><span>You are the AI's eyes.</span></div>
+  <div class="lane with" style="left:770px;width:420px"><b>With SensorKit</b><span>The camera is Kiro's eyes.</span></div>
+</div>
+<script>
+  // [stage, without (kind, title, note), with (kind, title, note)]; kind: you | kiro | same | bad | good
+  const ROWS = [
+    ["Plan", ["same", "Goal in your head or a notes file"], ["kiro", "A locked test you approve", "100 ± 5 cm, hashed so it can't change"]],
+    ["Before the parts arrive", ["you", "Nothing to test yet"], ["kiro", "Virtual rig runs the real firmware", "simulated physics and camera"]],
+    ["Build and wire", ["same", "Wire the board by hand"], ["same", "Wire the board by hand", "plus 4 printed markers and a phone camera"]],
+    ["Write firmware", ["same", "The AI writes the code"], ["kiro", "Kiro writes it into a clean template", "behaviour, tunable values and pins kept apart"]],
+    ["Compile and flash", ["you", "Compile and upload by hand"], ["kiro", "Kiro compiles and flashes", "a hook compiles on every save"]],
+    ["Test", ["you", "Watch it, measure with a tape or stopwatch"], ["kiro", "The camera measures, Python decides", "PASS, FAIL or INCONCLUSIVE in cm and seconds"]],
+    ["Calibrate", ["you", "Tune motor values by trial and error"], ["kiro", "Calibration drives measure each wheel", "Kiro applies the measured values"]],
+    ["Debug", ["you", "Describe the bug to the AI in words"], ["kiro", "Kiro reads firmware log next to camera evidence", "even wiring mistakes show up, like active-low LEDs"]],
+    ["Verify", ["bad", "It looked right once"], ["good", "The same locked test passes", "and a second distance, to prove the fix generalises"]],
+    ["Hand over", ["you", "Your notes and your memory"], ["good", "Run ids, images and data", "saved for every run"]],
+  ];
+  const canvas = document.getElementById("compare");
+  const TOP = 240, STEP = 78, H = 58, LX = 270, RX = 770, W = 420;
+  const cls = { you: "you", kiro: "kiro", same: "", bad: "end-bad", good: "end-good" };
+  const box = (x, y, [kind, title, note]) => {
+    const d = document.createElement("div");
+    d.className = "box " + cls[kind];
+    d.style.cssText = `left:${x}px;top:${y}px;width:${W}px;height:${H}px`;
+    d.innerHTML = title + (note ? `<small>${note}</small>` : "");
+    canvas.appendChild(d);
+  };
+  ROWS.forEach(([stage, without, withSk], i) => {
+    const y = TOP + i * STEP;
+    const s = document.createElement("div");
+    s.className = "stage";
+    s.style.cssText = `top:${y}px;height:${H}px`;
+    s.innerHTML = `<b>${i + 1}</b><span>${stage}</span>`;
+    canvas.appendChild(s);
+    box(LX, y, without);
+    box(RX, y, withSk);
+  });
+
+  const yTop = (i) => TOP + i * STEP, yMid = (i) => TOP + i * STEP + H / 2, yBot = (i) => TOP + i * STEP + H;
+  const last = ROWS.length - 1;
+  const height = yBot(last) + 140;
+  canvas.style.height = height + "px";
+  const lc = LX + W / 2, rc = RX + W / 2;
+  let arrows = "", labels = "";
+  for (let i = 0; i < last; i++) {
+    arrows += `<path d="M${lc} ${yBot(i) + 2}V${yTop(i + 1) - 4}" stroke="#a3a3aa" marker-end="url(#lg)"/>`;
+    arrows += `<path d="M${rc} ${yBot(i) + 2}V${yTop(i + 1) - 4}" stroke="#4a4a50" marker-end="url(#g)"/>`;
+  }
+  // Without: debug (7) loops back to write firmware (3), between the lanes.
+  const gx = LX + W + 22;
+  arrows += `<path d="M${LX + W + 2} ${yMid(7)}H${gx - 8}Q${gx} ${yMid(7)} ${gx} ${yMid(7) - 8}V${yMid(3) + 8}Q${gx} ${yMid(3)} ${gx - 8} ${yMid(3)}H${LX + W + 6}" stroke="#d63c3c" marker-end="url(#r)"/>`;
+  labels += `<text x="${gx + 14}" y="${(yMid(3) + yMid(7)) / 2}" fill="#d63c3c" text-anchor="middle" transform="rotate(90 ${gx + 14} ${(yMid(3) + yMid(7)) / 2})">repeat until it looks right</text>`;
+  // With: debug (7) loops back to compile and flash (4), on the outer right.
+  const ox = RX + W + 22;
+  arrows += `<path d="M${RX + W + 2} ${yMid(7)}H${ox - 8}Q${ox} ${yMid(7)} ${ox} ${yMid(7) - 8}V${yMid(4) + 8}Q${ox} ${yMid(4)} ${ox - 8} ${yMid(4)}H${RX + W + 6}" stroke="#4a4a50" marker-end="url(#g)"/>`;
+  labels += `<text x="${ox + 14}" y="${(yMid(4) + yMid(7)) / 2}" fill="#4a4a50" text-anchor="middle" transform="rotate(90 ${ox + 14} ${(yMid(4) + yMid(7)) / 2})">same locked test again</text>`;
+
+  const svg = `<svg width="1240" height="${height}" aria-hidden="true"><defs>
+      <marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#4a4a50"/></marker>
+      <marker id="lg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#a3a3aa"/></marker>
+      <marker id="r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#d63c3c"/></marker>
+    </defs><g fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${arrows}</g><g>${labels}</g></svg>`;
+  canvas.insertAdjacentHTML("beforeend", svg);
+
+  const legend = document.createElement("div");
+  legend.className = "legend";
+  legend.style.top = yBot(last) + 50 + "px";
+  legend.innerHTML = `<span><i style="background:#fcecec;border-color:#e8a9a9"></i>Manual work by you</span>
+    <span><i style="background:#eaf1fe;border-color:#2f6fe4"></i>Done by Kiro and SensorKit</span>
+    <span><i style="background:#fff;border-color:#cfcfd4"></i>The same either way</span>
+    <span><i style="background:#e8f6ed;border-color:#23924a"></i>Proof you keep</span>`;
+  canvas.appendChild(legend);
+</script>
+</body>
+</html>
