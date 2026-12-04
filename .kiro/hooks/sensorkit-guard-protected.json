@@ -10,7 +10,7 @@
         "command": "python scripts/kiro_hooks/guard_protected.py",
         "timeout": 15
       },
-      "enabled": false
+      "enabled": true
     }
   ]
 }

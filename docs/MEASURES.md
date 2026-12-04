@@ -5,8 +5,8 @@ your app's `sensorkit.app.json` with `"measurement": {"type": "<measure>", ...}`
 The verdict code never changes: every measure reports `value ± uncertainty`,
 and SensorKit returns PASS only when the whole interval is inside the limit.
 
-**Status:** `planar_motion` and `light_timing` are tested on real hardware
-(Phantom Getaway, Haunted Crossing). The other ten measures are **tested on
+**Status:** `planar_motion` and `light_timing` are the measures our two apps
+use (Phantom Getaway, Haunted Crossing). The other ten measures are **tested on
 synthetic camera data** (rendered frames with real ArUco markers, sensor noise
 and JPEG compression, `tests/test_measures.py`) and three of them on the
 virtual rig (`examples/`, `tests/test_examples_virtual.py`). They are not yet

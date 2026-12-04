@@ -40,7 +40,7 @@ Pick a measure for your hardware in `sensorkit.app.json`; no SensorKit code to w
 | `segment_display` | 7-segment displays, LED matrices |
 | `display_text` | OLED / LCD screens (OCR with Tesseract) |
 
-`planar_motion` and `light_timing` run on our real hardware. The other ten are
+`planar_motion` and `light_timing` are used by our two apps. The other ten are
 tested on synthetic camera data, and three have virtual-rig demos in
 `examples/` (`servo-sweep`, `rgb-status`, `score-counter`). Settings and
 metrics for each: [docs/MEASURES.md](docs/MEASURES.md).

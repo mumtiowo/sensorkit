@@ -74,3 +74,42 @@ Observations:
   steps; the hash changed as expected on the first try.
 - The developer's approval said "approved" without a name; Kiro used the name given for the
   earlier contracts in the same chat ("mumtio").
+
+# The hardware-fixer custom agent runs both loops (virtual rig)
+
+4 December 2026 (GMT+6), Kiro IDE. The `hardware-fixer` custom agent
+(`.kiro/agents/hardware-fixer.json`) ran each loop as its own agent, in
+parallel, against the contracts locked on 3 December (`pg-drive-100` v1,
+`pg-drive-60` v1, `hc-one-cycle` v1). Rig profile: `virtual`. Guard hook: on.
+The agent did not create or approve any contract and edited only `app_config.h`.
+
+## Phantom Getaway
+
+| Step | Result |
+|---|---|
+| upload first draft | firmware `3f7c5c499727` |
+| `run_physical_test pg-drive-100` | **FAIL**, run `20261204-190602`: distance 66.8 cm, sideways -20.7 cm, heading -34.8°. Firmware logged `ARRIVED` at 2.0 s; the camera saw 65.9 cm along and 20.1 cm to the right |
+| hypothesis | "The right wheel turns slower than the left at equal PWM, so the car curved right. The firmware also assumed 50 cm/s, so it stopped after 2.0 s at about 66 cm." |
+| `calibrate_component drive` | run `20261204-190621`: at PWM 200 left 44.3 cm/s, right 39.5 cm/s; suggested `LEFT_PWM 165`, `RIGHT_PWM 180`, `CM_PER_SECOND 34.6`, `START_COMP_MS 58` |
+| edit, then compile (separate steps) | firmware `4dce62eb36ec`, comment cites both run ids |
+| `run_physical_test pg-drive-100` | **PASS**, run `20261204-190700`: 100.1 cm, sideways +0.9 cm, heading +1.5° |
+| `run_physical_test pg-drive-60` | **PASS**, run `20261204-190714`: 60.0 cm, sideways +0.2 cm, heading +0.5° |
+
+## Haunted Crossing
+
+| Step | Result |
+|---|---|
+| `rig_status` | all three lights read ~254 brightness with nothing running |
+| upload first draft | firmware `adac8647e94d` |
+| `run_physical_test hc-one-cycle` | **FAIL**, run `20261204-190622`: GREEN -> camera saw red+yellow, YELLOW -> red+green, RED -> yellow+green; overlap 12 s |
+| hypothesis | "The camera saw the exact inverse of every phase, and all lights were lit at idle: the LED module is active-low." |
+| edit, then compile | `LED_ACTIVE_LOW 1`, firmware `a1897fee30dc` |
+| `run_physical_test hc-one-cycle` | **PASS**, run `20261204-190714`: green 5.06 s, yellow 1.95 s, red 4.99 s, overlap 0 s, order correct |
+
+Observations:
+- The agent's permissions held: it could only write app firmware, and its
+  tools to upload, run and calibrate were the ones its config marks "ask".
+- Both agents applied the lesson from the first loop: edit and compile as
+  separate steps, then check that the firmware hash changed before uploading.
+- Afterwards both `app_config.h` files were restored to the first draft, so
+  `scripts/virtual_e2e.py` and the demo start from the same bugs.
