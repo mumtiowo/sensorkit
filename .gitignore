@@ -22,3 +22,6 @@ dist/
 # OS / editors
 .DS_Store
 Thumbs.db
+
+# Promo video build scratch (regenerate with .build scripts)
+.build/
