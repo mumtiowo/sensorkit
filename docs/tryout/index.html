@@ -43,17 +43,30 @@
     <div id="readout" class="readout"></div>
   </section>
 
-  <aside class="agent" aria-label="Kiro agent">
-    <div class="agent-head">
-      <span class="agent-name">hardware-fixer</span>
-      <span class="agent-meta">Kiro custom agent · SensorKit MCP</span>
+  <aside class="kiro" aria-label="Kiro chat, replayed from the recorded session">
+    <div class="k-tabs">
+      <div class="k-tab"><span>/hardware-fixer</span><svg class="k-ico sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></div>
+      <div class="k-tab-actions">
+        <button type="button" id="restart" class="k-icon-btn" title="New session (start over)" aria-label="Start over"><svg class="k-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></button>
+        <span class="k-icon-btn" aria-hidden="true"><svg class="k-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4h4M12 8v4l3 2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        <span class="k-icon-btn" aria-hidden="true"><svg class="k-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span>
+        <span class="k-icon-btn" aria-hidden="true"><svg class="k-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
+      </div>
     </div>
-    <ol id="log" class="log" aria-live="polite"></ol>
-    <div class="composer">
-      <p id="hint" class="hint"></p>
-      <div class="composer-row">
-        <button type="button" id="restart" class="ghost">Start over</button>
-        <button type="button" id="next" class="primary">Start</button>
+    <ol id="log" class="k-log" aria-live="polite"></ol>
+    <div class="k-composer">
+      <div class="k-status">
+        <span id="hint" class="k-working"></span>
+        <button type="button" id="next" class="k-follow">Next step</button>
+      </div>
+      <div class="k-input">
+        <div id="draft" class="k-draft">Ask a question or describe a task...</div>
+        <button type="button" id="send" class="k-send" aria-label="Send" disabled><svg class="k-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      </div>
+      <div class="k-toolbar" aria-hidden="true">
+        <svg class="k-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 7 20M17 4l-2 16M4 9h16M3 15h16" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><svg class="k-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.5 12.3 19.2a5 5 0 0 1-7-7L13 4.5a3.3 3.3 0 0 1 4.7 4.7l-7.6 7.6a1.7 1.7 0 0 1-2.4-2.4l7-7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><svg class="k-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
+        <span class="k-model">Claude Opus 5.5 · High <svg class="k-ico sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        <span class="k-auto">Autopilot <i class="k-toggle"></i></span>
       </div>
     </div>
   </aside>

@@ -6,12 +6,11 @@
   const D = window.TRYOUT;
   const $ = (id) => document.getElementById(id);
   const frame = $("frame"), overlay = $("overlay"), ctx = overlay.getContext("2d");
-  const log = $("log"), nextBtn = $("next"), hint = $("hint"), readout = $("readout");
+  const log = $("log"), nextBtn = $("next"), sendBtn = $("send"), draft = $("draft"), hint = $("hint"), readout = $("readout");
   const playBtn = $("play"), scrub = $("scrub"), clock = $("clock"), trial = $("trial");
   const badge = $("stage-badge"), stageTitle = $("stage-title");
 
   const COLORS = { red: "#e5484d", yellow: "#f2c14e", green: "#5ad18a", off: "#2e2c34" };
-  const CHEVRON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
   // ------------------------------------------------------------ helpers
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -24,22 +23,26 @@
   const shortId = (id) => (id || "").split("-").slice(0, 2).join("-");
   const check = (result, metric) => (result.checks || []).find((c) => c.metric === metric) || {};
 
+  const ICONS = {
+    chev: '<svg class="k-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    wrench: '<svg class="k-kind" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.2L4 16.8V20h3.2l5.3-5.3a4 4 0 0 0 5.2-5.4l-2.5 2.5-2.5-.5-.5-2.5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>',
+    check: '<svg class="k-kind" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8.5 12.2l2.3 2.3 4.7-4.9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    pin: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s6-5.6 6-11a6 6 0 0 0-12 0c0 5.4 6 11 6 11z" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="10" r="2" fill="currentColor"/></svg>',
+    ghost: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c-4.4 0-7 3.2-7 7.4V20l2.3-1.6L9.6 20l2.4-1.6 2.4 1.6 2.3-1.6L19 20v-9.6C19 6.2 16.4 3 12 3Z" fill="#7c5cff"/><circle cx="9.6" cy="10.4" r="1.3" fill="#fff"/><circle cx="14.4" cy="10.4" r="1.3" fill="#fff"/></svg>',
+  };
+
   function calls(app) { return D.scenarios[app].calls; }
   function nth(app, tool, n = 0) { return calls(app).filter((c) => c.tool === tool)[n]; }
 
-  function msg(who, html) {
-    const li = el("li", "msg " + (who === "you" ? "user" : "kiro"));
-    li.innerHTML = `<span class="who">${who === "you" ? "You" : "Kiro · hardware-fixer"}</span>${html}`;
-    return li;
-  }
+  // Kiro's reply text (no header: the engine groups consecutive Kiro output under one "Kiro" header).
+  function msg(html) { return el("li", "k-text", html); }
 
-  function resultTag(call) {
+  function tagFor(call) {
     const r = call.result;
-    if (r.verdict) return `<span class="result ${r.verdict === "PASS" ? "ok" : r.verdict === "FAIL" ? "bad" : "warn"}">${r.verdict}</span>`;
-    if (call.tool === "compile_firmware" || call.tool === "upload_firmware") return `<span class="result ok">${esc(r.firmware_hash)}</span>`;
-    if (call.tool === "approve_contract") return `<span class="result ok">locked ${esc(r.sha256.slice(0, 12))}</span>`;
-    if (call.tool === "calibrate_component") return `<span class="result ok">measured</span>`;
-    return `<span class="result ${r.ok === false ? "bad" : "ok"}">ok</span>`;
+    if (r.verdict) return `<span class="k-tag ${r.verdict === "PASS" ? "ok" : r.verdict === "FAIL" ? "bad" : "warn"}">${r.verdict}</span>`;
+    if (call.tool === "compile_firmware" || call.tool === "upload_firmware") return `<span class="k-tag ok">${esc(r.firmware_hash)}</span>`;
+    if (call.tool === "approve_contract") return `<span class="k-tag ok">locked</span>`;
+    return "";
   }
 
   function slim(call) {
@@ -47,17 +50,16 @@
     const r = JSON.parse(JSON.stringify(call.result));
     if (r.contract && r.contract.scene) r.contract.scene = "(scene from sensorkit.app.json)";
     if (r.output === "") delete r.output;
-    return r;
+    return { arguments: call.args, result: r };
   }
 
   function tool(call, running = false) {
-    const d = el("li", "tool");
-    const det = el("details");
-    const args = Object.entries(call.args).map(([k, v]) => `${k}=${esc(v)}`).join(" ");
-    det.innerHTML = `<summary>${CHEVRON}<span class="call"><b>sensorkit / ${esc(call.tool)}</b><small>Called MCP tool · ${args}</small></span>${running ? '<span class="result warn">running</span>' : resultTag(call)}</summary><pre>${esc(JSON.stringify(slim(call), null, 2))}</pre>`;
-    d.appendChild(det);
-    d.finish = () => { det.querySelector(".result").outerHTML = resultTag(call); };
-    return d;
+    const li = el("li");
+    const det = el("details", "k-row");
+    det.innerHTML = `<summary>${ICONS.chev}${ICONS.wrench}<span class="k-label">Called MCP tool</span><code>sensorkit / ${esc(call.tool)}</code>${running ? '<span class="k-tag warn">running</span>' : tagFor(call)}</summary><pre>${esc(JSON.stringify(slim(call), null, 2))}</pre>`;
+    li.appendChild(det);
+    li.finish = () => { const t = det.querySelector(".k-tag"); const html = tagFor(call); if (t) t.outerHTML = html || ""; };
+    return li;
   }
 
   function checksTable(result, title) {
@@ -71,16 +73,15 @@
 
   function diff(before, after) {
     const a = before.split(/\r?\n/), b = after.split(/\r?\n/);
-    const box = el("li", "diff");
-    let html = '<div class="file">app_config.h</div>';
-    const n = Math.max(a.length, b.length);
-    for (let i = 0; i < n; i++) {
-      if (a[i] === b[i]) { if (/#define/.test(a[i] || "")) html += `<div class="l ctx">  ${esc(a[i])}</div>`; continue; }
-      if (a[i] != null) html += `<div class="l del">- ${esc(a[i])}</div>`;
-      if (b[i] != null) html += `<div class="l add">+ ${esc(b[i])}</div>`;
+    let lines = "";
+    for (let i = 0; i < Math.max(a.length, b.length); i++) {
+      if (a[i] === b[i]) { if (/#define/.test(a[i] || "")) lines += `<div class="l ctx">  ${esc(a[i])}</div>`; continue; }
+      if (a[i] != null) lines += `<div class="l del">- ${esc(a[i])}</div>`;
+      if (b[i] != null) lines += `<div class="l add">+ ${esc(b[i])}</div>`;
     }
-    box.innerHTML = html;
-    return box;
+    const li = el("li");
+    li.innerHTML = `<details class="k-row" open><summary>${ICONS.chev}${ICONS.check}<span class="k-label">Accepted edits to</span><code>app_config.h</code></summary><div class="k-diff">${lines}</div></details>`;
+    return li;
   }
 
   // ------------------------------------------------------------ stage player
@@ -146,16 +147,27 @@
 
   function carDraw(clip, result, absolute = false) {
     const f = clip.frames;
-    const k0 = runStartIndex(f, (a, b) => a.cm && b.cm && Math.hypot(a.cm[0] - b.cm[0], a.cm[1] - b.cm[1]) > 0.8);
+    // Filming starts before SensorKit puts the car back on the start line, so a clip can open
+    // on the previous run's end position and then jump. Measure from the pose after that jump.
+    let j0 = 0;
+    if (!absolute) {
+      for (let j = 1; j < f.length; j++) {
+        const a = f[j - 1].cm, b = f[j].cm;
+        if (a && b && Math.hypot(a[0] - b[0], a[1] - b[1]) > 15) j0 = j;
+        if (a && b && j0 === 0 && Math.hypot(b[0] - f[0].cm[0], b[1] - f[0].cm[1]) > 0.8) break; // motion began, no reset
+      }
+    }
+    const tail = f.slice(j0);
+    const k0 = j0 + runStartIndex(tail, (a, b) => a.cm && b.cm && Math.hypot(a.cm[0] - b.cm[0], a.cm[1] - b.cm[1]) > 0.8);
     const tStart = f[k0].t;
-    const start = f[0].cm;
+    const start = f[j0].cm;
     const events = (result && result.intent_vs_observed) || [];
     return (i) => {
       ctx.clearRect(0, 0, 640, 360);
       ctx.lineWidth = 3; ctx.lineJoin = "round"; ctx.strokeStyle = "#ff7ac6";
       ctx.beginPath();
       let prev = null;
-      for (let j = 0; j <= i; j++) {
+      for (let j = j0; j <= i; j++) {
         const p = f[j].xy; if (!p) continue;
         if (!prev || Math.hypot(p[0] - prev[0], p[1] - prev[1]) > 40) ctx.moveTo(p[0], p[1]); else ctx.lineTo(p[0], p[1]);
         prev = p;
@@ -235,46 +247,43 @@
     const drives = cal.result.drives || [];
 
     return [
-      { hint: "Ask Kiro to make the car drive into the garage.", button: "Send",
-        nodes: () => [msg("you", "<p>Use SensorKit to make Phantom Getaway drive 100 cm into the garage.</p>")],
+      { hint: "Send the request to Kiro.", user: "Use SensorKit to make Phantom Getaway drive 100 cm into the garage.", pill: true,
+        nodes: () => [],
         stage: () => { loadClip(t1.clip, null, carDraw(t1.clip, null)); stageTitle.textContent = "Virtual rig camera · Phantom Getaway"; setBadge("Live", "live"); readout.innerHTML = ""; } },
       { hint: "Kiro checks the bench before anything moves.",
-        nodes: () => [msg("kiro", "<p>I'll check the bench first: the board, the camera and every marker.</p>"), tool(status),
-          msg("kiro", `<p>The board is reachable and the camera sees markers ${esc(((status.result.camera || {}).markers_seen || []).join(", "))}. The car is at (${num(pose.x_cm)}, ${num(pose.y_cm)}) cm, facing ${num(pose.heading_deg)}°.</p>`)] },
-      { hint: "Review the test Kiro drafted. Only you can lock it.", approve: true,
+        nodes: () => [msg("<p>I'll check the bench first: the board, the camera and every marker.</p>"), tool(status),
+          msg(`<p>The board is reachable and the camera sees markers ${esc(((status.result.camera || {}).markers_seen || []).join(", "))}. The car is at (${num(pose.x_cm)}, ${num(pose.y_cm)}) cm, facing ${num(pose.heading_deg)}°.</p>`)] },
+      { hint: "Kiro drafts the tests and waits for you.",
         nodes: () => {
-          const card = el("li", "card");
+          const card = el("li", "k-card");
           const rows = drafts.map((d) => d.result.contract.requirements.map((r) => `<tr><td>${esc(d.result.contract.id)}</td><td>${esc(r.metric)}</td><td class="mono">${"expected" in r ? `${r.expected} ± ${r.tolerance}` : "max" in r ? `≤ ${r.max}` : `= ${r.equals}`}</td></tr>`).join("")).join("");
-          card.innerHTML = `<h3>Draft tests: what the car must physically do</h3><table>${rows}</table><div class="actions"><button type="button" class="primary">Approve and lock</button></div>`;
-          const btn = card.querySelector("button");
-          btn.addEventListener("click", () => {
-            btn.closest(".actions").outerHTML = `<p class="done">Approved by you. Locked with SHA-256; Kiro cannot change these numbers.</p>`;
-            approvals.forEach((a) => log.appendChild(stepIn(tool(a))));
-            unblock();
-          });
-          return [msg("kiro", "<p>I drafted two tests from the templates. The second distance proves a fix is not tuned to one number. Please review them; I will wait.</p>"), ...drafts.map((d) => tool(d)), card];
+          card.innerHTML = `<h3>Draft tests: what the car must physically do</h3><table>${rows}</table>`;
+          return [msg("<p>I drafted two tests from the templates. The second distance proves a fix is not tuned to one number.</p>"), ...drafts.map((d) => tool(d)), card,
+            msg("<p>Please review them. I won't lock anything until you approve these exact numbers.</p>")];
         } },
+      { hint: "Only you can lock the tests. Send your approval.", user: "Approved. Lock both tests.",
+        nodes: () => [...approvals.map((a) => tool(a)), msg("<p>Both tests are locked with SHA-256. From now on I can't change these numbers, and SensorKit refuses to run a test whose file was edited.</p>")] },
       { hint: "Kiro builds and flashes the first-draft firmware.",
-        nodes: () => [tool(builds[0]), tool(uploads[0]), msg("kiro", `<p>The board now runs firmware <span class="mono">${esc(uploads[0].result.firmware_hash)}</span>. Running the locked test: the car will drive forward.</p>`)] },
+        nodes: () => [tool(builds[0]), tool(uploads[0]), msg(`<p>The board now runs firmware <span class="mono">${esc(uploads[0].result.firmware_hash)}</span>. Running the locked test: the car will drive forward.</p>`)] },
       { hint: "Watch the camera. The firmware will report that it arrived.", clip: t1, label: "TRIAL 1",
         nodes: () => [], run: t1 },
       { hint: "Kiro reads the evidence instead of guessing.",
-        nodes: () => [msg("kiro", `<p><strong>FAIL.</strong> The firmware logged <span class="mono">ARRIVED</span> at ${num(arrived.t_s)} s, but the camera saw the car only ${num(seen.distance_cm)} cm along and ${num(Math.abs(seen.lateral_cm))} cm to the ${side}.</p><p>Two physical causes: the car stopped early, so the speed constant is a guess; and it curved ${side}, so the ${weak} motor is weaker at equal power. I'll measure the motors with the camera.</p>`)] },
+        nodes: () => [msg(`<p><strong>FAIL.</strong> The firmware logged <span class="mono">ARRIVED</span> at ${num(arrived.t_s)} s, but the camera saw the car only ${num(seen.distance_cm)} cm along and ${num(Math.abs(seen.lateral_cm))} cm to the ${side}.</p><p>Two physical causes: the car stopped early, so the speed constant is a guess; and it curved ${side}, so the ${weak} motor is weaker at equal power. I'll measure the motors with the camera.</p>`)] },
       { hint: "Calibration: two drives, each wheel's real speed measured by the camera.", clip: cal, label: "CALIBRATION",
         nodes: () => [], after: () => {
-          const card = el("li", "card");
+          const card = el("li", "k-card");
           const rows = drives.map((d) => `<tr><td>PWM ${d.pwm}</td><td>left ${num(d.left_cm_s)} cm/s</td><td>right ${num(d.right_cm_s)} cm/s</td></tr>`).join("");
           card.innerHTML = `<h3>Measured wheel speeds</h3><table>${rows}</table><p class="done">Suggested: LEFT_PWM ${sc.LEFT_PWM}, RIGHT_PWM ${sc.RIGHT_PWM}, CM_PER_SECOND ${sc.CM_PER_SECOND}, START_COMP_MS ${sc.START_COMP_MS}</p>`;
           return [card];
         } },
       { hint: "Kiro edits only the tunable values.",
-        nodes: () => [msg("kiro", "<p>The left wheel is faster, so I'm trimming it and replacing the guessed speed with the measured one. Calibration is not a verdict; the locked test decides.</p>"), diff(s.config_before, s.config_after)] },
+        nodes: () => [msg("<p>The left wheel is faster, so I'm trimming it and replacing the guessed speed with the measured one. Calibration is not a verdict; the locked test decides.</p>"), diff(s.config_before, s.config_after)] },
       { hint: "New code means a new firmware hash. SensorKit refuses to test stale firmware.",
-        nodes: () => [tool(builds[1]), tool(uploads[1]), msg("kiro", `<p>Firmware changed from <span class="mono">${esc(uploads[0].result.firmware_hash)}</span> to <span class="mono">${esc(uploads[1].result.firmware_hash)}</span>. Running the same locked test again.</p>`)] },
+        nodes: () => [tool(builds[1]), tool(uploads[1]), msg(`<p>Firmware changed from <span class="mono">${esc(uploads[0].result.firmware_hash)}</span> to <span class="mono">${esc(uploads[1].result.firmware_hash)}</span>. Running the same locked test again.</p>`)] },
       { hint: "Same test, fixed firmware.", clip: t2, label: "TRIAL 2", nodes: () => [], run: t2 },
-      { hint: "A second distance proves the fix generalises.", clip: t3, label: "60 CM CHECK", nodes: () => [msg("kiro", "<p>PASS: the car parked in the garage. Now the 60 cm test, without changing anything. This time the car should stop 60 cm from the start, short of the garage.</p>")], run: t3 },
-      { hint: "Done. Try the traffic light next.", button: "Finished",
-        nodes: () => [msg("kiro", `<p>Both locked tests pass on firmware <span class="mono">${esc(t3.result.firmware_hash)}</span>:</p><p class="mono">${esc(shortId(t2.result.run_id))}  ${num(check(t2.result, "distance_cm").measured)} cm  PASS<br>${esc(shortId(t3.result.run_id))}  ${num(check(t3.result, "distance_cm").measured)} cm  PASS</p>`)] },
+      { hint: "A second distance proves the fix generalises.", clip: t3, label: "60 CM CHECK", nodes: () => [msg("<p>PASS: the car parked in the garage. Now the 60 cm test, without changing anything. This time the car should stop 60 cm from the start, short of the garage.</p>")], run: t3 },
+      { hint: "Done. Try the traffic light next.",
+        nodes: () => [msg(`<p>Both locked tests pass on firmware <span class="mono">${esc(t3.result.firmware_hash)}</span>:</p><p class="mono">${esc(shortId(t2.result.run_id))}  ${num(check(t2.result, "distance_cm").measured)} cm  PASS<br>${esc(shortId(t3.result.run_id))}  ${num(check(t3.result, "distance_cm").measured)} cm  PASS</p>`)] },
     ];
   }
 
@@ -291,60 +300,85 @@
     const rows = (t1.result.intent_vs_observed || []).map((r) => `<tr><td>${esc(r.firmware_event)}</td><td>${esc(r.camera_saw)}</td></tr>`).join("");
 
     return [
-      { hint: "Ask Kiro to test the traffic light.", button: "Send",
-        nodes: () => [msg("you", "<p>Use SensorKit to test Haunted Crossing: green 5 s, yellow 2 s, red 5 s.</p>")],
+      { hint: "Send the request to Kiro.", user: "Use SensorKit to test Haunted Crossing: green 5 s, yellow 2 s, red 5 s.", pill: true,
+        nodes: () => [],
         stage: () => { loadClip(t1.clip, null, (i) => ctx.clearRect(0, 0, 640, 360)); stageTitle.textContent = "Virtual rig camera · Haunted Crossing"; setBadge("Live", "live"); readout.innerHTML = ""; } },
       { hint: "Kiro checks the bench.",
-        nodes: () => [tool(status), msg("kiro", `<p>Markers 0–3 are visible. With nothing running, the lights read red ${num(bright.red, 0)}, yellow ${num(bright.yellow, 0)}, green ${num(bright.green, 0)} brightness. They look lit while idle; I'll keep that in mind.</p>`)] },
-      { hint: "Review the test. Only you can lock it.", approve: true,
+        nodes: () => [tool(status), msg(`<p>Markers 0–3 are visible. With nothing running, the lights read red ${num(bright.red, 0)}, yellow ${num(bright.yellow, 0)}, green ${num(bright.green, 0)} brightness. They look lit while idle; I'll keep that in mind.</p>`)] },
+      { hint: "Kiro drafts the test and waits for you.",
         nodes: () => {
-          const card = el("li", "card");
+          const card = el("li", "k-card");
           const req = draft.result.contract.requirements.map((r) => `<tr><td>${esc(r.metric)}</td><td class="mono">${"expected" in r ? `${r.expected} ± ${r.tolerance} s` : "max" in r ? `≤ ${r.max} s` : `= ${r.equals}`}</td></tr>`).join("");
-          card.innerHTML = `<h3>Draft test: one green, yellow, red cycle</h3><table>${req}</table><div class="actions"><button type="button" class="primary">Approve and lock</button></div>`;
-          const btn = card.querySelector("button");
-          btn.addEventListener("click", () => {
-            btn.closest(".actions").outerHTML = `<p class="done">Approved by you. Locked with SHA-256.</p>`;
-            log.appendChild(stepIn(tool(approval)));
-            unblock();
-          });
-          return [tool(draft), card];
+          card.innerHTML = `<h3>Draft test: one green, yellow, red cycle</h3><table>${req}</table>`;
+          return [tool(draft), card, msg("<p>Please review the test. I'll wait for your approval.</p>")];
         } },
+      { hint: "Only you can lock the test. Send your approval.", user: "Approved.",
+        nodes: () => [tool(approval), msg("<p>Locked. Building the first draft now.</p>")] },
       { hint: "Kiro builds and flashes the first draft.",
         nodes: () => [tool(builds[0]), tool(uploads[0])] },
       { hint: "Watch the lights and the two timelines below the camera.", clip: t1, label: "TRIAL 1", nodes: () => [], run: t1, lights: true },
       { hint: "The pairing of firmware belief and camera evidence gives the diagnosis.",
         nodes: () => {
-          const card = el("li", "card");
+          const card = el("li", "k-card");
           card.innerHTML = `<h3>Firmware said · camera saw</h3><table>${rows}</table>`;
-          return [card, msg("kiro", "<p><strong>FAIL.</strong> Every phase is the exact opposite: when the firmware turns one light on, the other two light up. The timing logic is right; the LED module lights when its pin is LOW. One line fixes it.</p>"), diff(s.config_before, s.config_after)];
+          return [card, msg("<p><strong>FAIL.</strong> Every phase is the exact opposite: when the firmware turns one light on, the other two light up. The timing logic is right; the LED module lights when its pin is LOW. One line fixes it.</p>"), diff(s.config_before, s.config_after)];
         } },
       { hint: "New firmware hash, then the same locked test.",
         nodes: () => [tool(builds[1]), tool(uploads[1])] },
       { hint: "Same test, fixed firmware.", clip: t2, label: "TRIAL 2", nodes: () => [], run: t2, lights: true },
-      { hint: "Done. Try the robot car too.", button: "Finished",
-        nodes: () => [msg("kiro", `<p>PASS on firmware <span class="mono">${esc(t2.result.firmware_hash)}</span>, run <span class="mono">${esc(shortId(t2.result.run_id))}</span>: green ${num(check(t2.result, "green_s").measured, 2)} s, yellow ${num(check(t2.result, "yellow_s").measured, 2)} s, red ${num(check(t2.result, "red_s").measured, 2)} s, and every phase matched the camera.</p>`)] },
+      { hint: "Done. Try the robot car too.",
+        nodes: () => [msg(`<p>PASS on firmware <span class="mono">${esc(t2.result.firmware_hash)}</span>, run <span class="mono">${esc(shortId(t2.result.run_id))}</span>: green ${num(check(t2.result, "green_s").measured, 2)} s, yellow ${num(check(t2.result, "yellow_s").measured, 2)} s, red ${num(check(t2.result, "red_s").measured, 2)} s, and every phase matched the camera.</p>`)] },
     ];
   }
 
   // ------------------------------------------------------------ engine
-  let app = "phantom-getaway", steps = [], idx = -1, blocked = false;
+  let app = "phantom-getaway", steps = [], idx = -1, blocked = false, lastWho = null;
 
   function stepIn(node) { node.classList.add("step-in"); return node; }
-  function append(nodes) { nodes.forEach((n) => log.appendChild(stepIn(n))); log.scrollTop = log.scrollHeight; }
-  function unblock() { blocked = false; refresh(); }
+
+  function kiroHeader() {
+    const li = el("li", "k-who", `<span class="k-avatar">${ICONS.ghost}</span>Kiro`);
+    return li;
+  }
+
+  function append(nodes, who = "kiro") {
+    nodes.forEach((n) => {
+      if (who === "kiro" && lastWho !== "kiro") log.appendChild(stepIn(kiroHeader()));
+      lastWho = who;
+      log.appendChild(stepIn(n));
+    });
+    log.scrollTop = log.scrollHeight;
+  }
+
+  function appendUser(text, pill) {
+    const cp = el("li", "k-checkpoint", `${ICONS.pin}<span>Checkpoint</span><button type="button">Restore</button>`);
+    cp.querySelector("button").addEventListener("click", () => reset(app));
+    const box = el("li", "k-user", `${pill ? '<span class="k-pill">/hardware-fixer</span>' : ""}<p>${esc(text)}</p>`);
+    lastWho = "you";
+    log.appendChild(stepIn(cp));
+    log.appendChild(stepIn(box));
+    log.scrollTop = log.scrollHeight;
+  }
 
   function refresh() {
-    const nextStep = steps[idx + 1];
-    nextBtn.disabled = blocked || !nextStep;
-    nextBtn.textContent = idx < 0 ? "Start" : nextStep ? (nextStep.button || "Next") : "Finished";
+    const next = steps[idx + 1];
     const current = steps[idx];
-    hint.textContent = blocked && current && current.approve ? "Approve the test to continue." : (nextStep ? nextStep.hint : current ? current.hint : "");
+    const userTurn = !blocked && next && next.user;
+    draft.textContent = userTurn ? next.user : "Ask a question or describe a task...";
+    draft.parentElement.classList.toggle("ready", Boolean(userTurn));
+    sendBtn.disabled = !userTurn;
+    nextBtn.hidden = Boolean(userTurn) || (!next && !blocked);
+    nextBtn.disabled = false;
+    nextBtn.textContent = blocked ? "Skip" : "Next step";
+    if (blocked) hint.textContent = "Working…";
+    else if (next) hint.textContent = next.hint; // what happens next
+    else hint.textContent = current ? current.hint : "";
   }
 
   function runStep(step) {
     if (step.stage) step.stage();
+    if (step.user) appendUser(step.user, step.pill);
     append(step.nodes());
-    if (step.approve) blocked = true;
     if (step.clip) {
       const call = step.clip;
       const row = tool(call, true);
@@ -355,7 +389,7 @@
       loadClip(call.clip, label, draw);
       setBadge("Recording", "live");
       if (window.matchMedia("(max-width: 1080px)").matches) {
-        // On small screens the agent panel sits below the camera; bring the camera into view.
+        // On small screens the chat sits below the camera; bring the camera into view.
         document.querySelector(".camera").scrollIntoView({ behavior: "smooth", block: "start" });
       }
       blocked = true;
@@ -377,15 +411,17 @@
     refresh();
   }
 
-  nextBtn.addEventListener("click", () => {
+  function advance() {
     if (blocked && player.playing) { finishClip(); return; }
-    if (blocked) return;
-    if (idx + 1 >= steps.length) return;
+    if (blocked || idx + 1 >= steps.length) return;
     idx += 1;
     runStep(steps[idx]);
-  });
+  }
+
+  nextBtn.addEventListener("click", advance);
+  sendBtn.addEventListener("click", advance);
   document.addEventListener("keydown", (e) => {
-    if (e.key === "ArrowRight" && !e.target.closest("input, button, summary")) nextBtn.click();
+    if ((e.key === "ArrowRight" || e.key === "Enter") && !e.target.closest("input, button, summary, a")) advance();
   });
 
   // Download every frame of the chosen app in the background, so no recording
@@ -412,7 +448,7 @@
     app = nextApp;
     preload(app);
     document.querySelectorAll(".app-tab").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.app === app)));
-    log.innerHTML = ""; readout.innerHTML = ""; ctx.clearRect(0, 0, 640, 360);
+    log.innerHTML = ""; readout.innerHTML = ""; ctx.clearRect(0, 0, 640, 360); lastWho = null;
     steps = app === "phantom-getaway" ? carSteps() : lightSteps();
     idx = -1; blocked = false;
     steps[0].stage();
