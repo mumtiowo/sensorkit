@@ -1,5 +1,5 @@
 {
-  "active_profile": "virtual",
+  "active_profile": "real",
   "profiles": {
     "virtual": {
       "description": "Virtual rig on this PC. Start it with: python -m sensorkit sim",
@@ -41,9 +41,9 @@
       "target": "esp32",
       "apps": {
         "phantom-getaway": {
-          "device_url": "http://phantom-getaway.local",
-          "camera": "http://192.168.1.50:8080/shot.jpg",
-          "upload_port": "COM5",
+          "device_url": "http://192.168.0.111",
+          "camera": "http://192.168.0.107:8080/shot.jpg",
+          "upload_port": "COM9",
           "fps": 15,
           "timeout_s": 3
         },
