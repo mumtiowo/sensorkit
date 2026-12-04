@@ -108,22 +108,29 @@ def rig_status(app: str) -> dict[str, Any]:
 @safe
 def list_sensorkit_apps() -> dict[str, Any]:
     """List the hardware applications in this workspace with their measurement type and firmware files."""
+    from ..core import measurement as measurements
+    from ..core.config import app_dir
+
     root = _root()
     apps = []
     for name in list_apps(root):
         cfg = load_app(root, name)
+        folder = app_dir(root, name)
         apps.append(
             {
                 "name": name,
+                "folder": folder.relative_to(root).as_posix(),
                 "title": cfg.get("title"),
                 "description": cfg.get("description"),
                 "measurement": cfg["measurement"]["type"],
+                "metrics": measurements.known_metrics(cfg["measurement"]),
                 "firmware": cfg["firmware"],
-                "templates": sorted(p.stem for p in (root / "apps" / name / "contracts").glob("*.json")),
+                "templates": sorted(p.stem for p in (folder / "contracts").glob("*.json")),
                 "calibrations": sorted((cfg.get("calibration") or {}).keys()),
             }
         )
-    return {"ok": True, "apps": apps}
+    catalogue = [{"type": t.name, "measures": t.summary, "used_for": t.used_for} for t in measurements.all_types()]
+    return {"ok": True, "apps": apps, "measurement_types": catalogue}
 
 
 @server.tool()

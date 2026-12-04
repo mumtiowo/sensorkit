@@ -1,0 +1,11 @@
+{
+  "contract_id": "ss-steps",
+  "title": "Reach every commanded angle within 3 degrees",
+  "description": "One sweep 0 -> 90 -> 180 -> 90 degrees. The arm must settle within 3 degrees of each commanded angle and end at 90 degrees.",
+  "run": {"mode": 0, "a": 1},
+  "requirements": [
+    {"metric": "max_step_error_deg", "max": 3},
+    {"metric": "final_angle_deg", "expected": 90, "tolerance": 3},
+    {"metric": "steps_seen", "min": 4}
+  ]
+}

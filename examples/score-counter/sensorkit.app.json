@@ -1,0 +1,41 @@
+{
+  "name": "score-counter",
+  "title": "Score Counter",
+  "description": "Example for the segment_display measure: a one-digit 7-segment display must count 0 to 5, one second per number. SensorKit reads the digit the camera sees.",
+  "firmware": {
+    "sketch": "firmware/score_counter",
+    "fqbn": "esp32:esp32:esp32",
+    "tunables": "firmware/score_counter/app_config.h",
+    "behaviour": "firmware/score_counter/app_logic.h",
+    "modes": {
+      "0": "count: a = last number to count to (1..9)"
+    }
+  },
+  "scene": {
+    "dictionary": "DICT_4X4_50",
+    "reference_marker_size_cm": 6,
+    "reference_markers": {
+      "0": [0, 0],
+      "1": [60, 0],
+      "2": [60, 40],
+      "3": [0, 40]
+    }
+  },
+  "measurement": {
+    "type": "segment_display",
+    "layout": "7seg",
+    "digits": [
+      {"center": [30, 20], "width_cm": 10, "height_cm": 18}
+    ],
+    "expected_sequence": ["0", "1", "2", "3", "4", "5"],
+    "expected_final": "5",
+    "show_event": "SHOW",
+    "min_contrast": 40,
+    "lit_threshold": 150,
+    "timing_uncertainty_s": 0.08,
+    "min_segment_s": 0.2,
+    "pre_roll_s": 0.8,
+    "post_roll_s": 1.0,
+    "max_run_s": 20
+  }
+}

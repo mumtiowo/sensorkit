@@ -8,11 +8,17 @@ description: Create a new SensorKit application (firmware + scene + contracts) o
 SensorKit core must not change. A new app is a folder under `apps/<name>/`.
 
 ## Step 1: Choose a measurement type
-- Something moves on a flat surface (car, conveyor item, gate arm tip): `planar_motion`
-  with an ArUco marker (DICT_4X4_50) on the moving part.
-- Lights or indicators change over time: `light_timing`.
-If neither fits, stop and tell the developer a new measurement function is needed in
-`sensorkit/core/measurement.py`; do not fake it.
+Call `list_sensorkit_apps`; its `measurement_types` lists the catalogue. Pick one:
+- Drives from A to B: `planar_motion`. Follows a line: `path_follow`. Balances: `tilt_balance`.
+- Rotates around a pivot (servo, arm, gripper): `joint_angle`.
+- Moves along an axis (printer, CNC, slider): `linear_position`. Moves when commanded
+  (solenoid, lock, gate): `actuation`. Puts objects in bins: `zone_check`.
+- Lights on/off: `light_timing`. Colours: `color_timing`. Liquid: `liquid_level`.
+- 7-segment or LED matrix: `segment_display`. OLED/LCD text: `display_text` (needs Tesseract).
+Marker measures need an ArUco marker (DICT_4X4_50) on the moving part. Settings and
+metrics for each type are in `docs/MEASURES.md`; `examples/` has working demos.
+If nothing fits, stop and tell the developer a new measure is needed in
+`sensorkit/core/measures/`; do not fake it.
 
 ## Step 2: Firmware
 Create `apps/<name>/firmware/<sketch>/` with:

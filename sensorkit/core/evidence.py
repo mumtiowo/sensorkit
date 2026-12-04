@@ -18,8 +18,7 @@ import cv2
 import numpy as np
 
 from .config import state_dir
-
-LIGHT_COLORS = {"red": (60, 60, 235), "yellow": (40, 210, 245), "green": (90, 220, 90)}
+from .evidence_draw import LIGHT_COLORS, light_timeline, planar_overlay, verdict_color  # noqa: F401
 
 
 def runs_dir(root: Path) -> Path:
@@ -101,23 +100,28 @@ def list_runs(root: Path, contract_id: str | None = None, app: str | None = None
 # ---------------------------------------------------------------- artefacts
 
 
+def _measure_type(measurement: dict[str, Any]):
+    from . import measurement as measurements  # importing registers every measurement type
+
+    try:
+        return measurements.get_type(measurement.get("type"))
+    except ValueError:
+        return None
+
+
 def _save_samples(folder: Path, measurement: dict[str, Any]) -> list[str]:
     samples = measurement.get("_samples") or []
-    if not samples:
+    measure_type = _measure_type(measurement)
+    if not samples or measure_type is None or measure_type.samples is None:
+        return []
+    header, rows = measure_type.samples(measurement)
+    if not rows:
         return []
     name = "samples.csv"
     with (folder / name).open("w", newline="", encoding="utf-8") as fh:
         writer = csv.writer(fh)
-        if measurement["type"] == "planar_motion":
-            writer.writerow(["t_s", "x_cm", "y_cm", "heading_deg"])
-            t0 = samples[0][0]
-            for t, x, y, th in samples:
-                writer.writerow([f"{t - t0:.3f}", f"{x:.2f}", f"{y:.2f}", f"{math.degrees(th):.2f}"])
-        else:
-            writer.writerow(["t_s", "lit"])
-            t0 = samples[0][0]
-            for t, state in samples:
-                writer.writerow([f"{t - t0:.3f}", state])
+        writer.writerow(header)
+        writer.writerows(rows)
     return [name]
 
 
@@ -131,83 +135,15 @@ def _save_images(folder: Path, measurement: dict[str, Any], record: dict[str, An
         cv2.imwrite(str(folder / "end.jpg"), images["last"])
         files.append("end.jpg")
     verdict = (record.get("verdict") or {}).get("verdict", "")
-    if measurement["type"] == "planar_motion" and "last" in images and measurement.get("_plane") is not None:
-        cv2.imwrite(str(folder / "overlay.png"), _planar_overlay(images["last"], measurement, record, verdict))
-        files.append("overlay.png")
-    if measurement["type"] == "light_timing" and measurement.get("valid"):
-        cv2.imwrite(str(folder / "timeline.png"), _light_timeline(measurement, record, verdict))
-        files.append("timeline.png")
+    measure_type = _measure_type(measurement)
+    if measure_type is not None and measure_type.images is not None:
+        for name, image in measure_type.images(measurement, record, verdict).items():
+            cv2.imwrite(str(folder / name), image)
+            files.append(name)
     return files
 
 
-def _verdict_color(verdict: str) -> tuple[int, int, int]:
-    return {"PASS": (90, 220, 90), "FAIL": (60, 60, 235)}.get(verdict, (40, 190, 245))
-
-
-def _planar_overlay(image: np.ndarray, measurement: dict[str, Any], record: dict[str, Any], verdict: str) -> np.ndarray:
-    out = image.copy()
-    plane = measurement["_plane"]
-    samples = measurement.get("_samples") or []
-    if len(samples) > 1:
-        pts = plane.to_image(np.array([[s[1], s[2]] for s in samples])).astype(np.int32)
-        cv2.polylines(out, [pts], False, (255, 120, 200), 3, cv2.LINE_AA)
-    details = measurement.get("details", {})
-    start = details.get("start_pose")
-    contract = record.get("contract") or {}
-    expected_distance = None
-    for req in contract.get("requirements", []):
-        if req.get("metric") == "distance_cm" and "expected" in req:
-            expected_distance = req["expected"]
-    if start and expected_distance is not None:
-        th = math.radians(start["heading_deg"])
-        sx, sy = start["x_cm"], start["y_cm"]
-        tx, ty = sx + expected_distance * math.cos(th), sy + expected_distance * math.sin(th)
-        line = plane.to_image(np.array([[sx, sy], [tx, ty]])).astype(np.int32)
-        cv2.line(out, tuple(line[0]), tuple(line[1]), (200, 200, 200), 1, cv2.LINE_AA)
-        cv2.drawMarker(out, tuple(line[1]), (90, 220, 90), cv2.MARKER_CROSS, 22, 2)
-    end = details.get("end_pose")
-    if end:
-        p = plane.to_image(np.array([[end["x_cm"], end["y_cm"]]])).astype(np.int32)[0]
-        cv2.circle(out, tuple(p), 9, _verdict_color(verdict), 2, cv2.LINE_AA)
-    cv2.rectangle(out, (0, 0), (out.shape[1], 44), (20, 12, 28), -1)
-    m = measurement.get("metrics", {})
-    text = f"{verdict}  "
-    for key, label in (("distance_cm", "dist"), ("lateral_cm", "side"), ("heading_error_deg", "head")):
-        if m.get(key):
-            text += f"{label} {m[key]['value']:+.1f}  "
-    cv2.putText(out, text, (12, 30), cv2.FONT_HERSHEY_SIMPLEX, 0.8, _verdict_color(verdict), 2, cv2.LINE_AA)
-    return out
-
-
-def _light_timeline(measurement: dict[str, Any], record: dict[str, Any], verdict: str) -> np.ndarray:
-    segments = measurement["details"].get("segments", [])
-    intents = measurement.get("intent_vs_observed", [])
-    total = max([s["to_s"] for s in segments] + [i["to_s"] for i in intents] + [1.0])
-    width, height = 1000, 260
-    img = np.full((height, width, 3), (24, 14, 30), np.uint8)
-    x0, x1 = 150, width - 30
-
-    def x(t: float) -> int:
-        return int(x0 + (x1 - x0) * t / total)
-
-    def draw_row(y: int, items: list[tuple[float, float, str]], label: str) -> None:
-        cv2.putText(img, label, (12, y + 28), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (230, 230, 230), 1, cv2.LINE_AA)
-        for a, b, state in items:
-            names = [] if state == "dark" else state.split("+")
-            if not names:
-                cv2.rectangle(img, (x(a), y), (x(b), y + 40), (60, 50, 60), -1)
-                continue
-            band = 40 // len(names)
-            for k, name in enumerate(names):
-                color = LIGHT_COLORS.get(name, (200, 200, 200))
-                cv2.rectangle(img, (x(a), y + k * band), (x(b), y + (k + 1) * band), color, -1)
-            cv2.rectangle(img, (x(a), y), (x(b), y + 40), (20, 10, 20), 1)
-
-    draw_row(60, [(i["from_s"], i["to_s"], i["firmware_event"].lower()) for i in intents], "firmware says")
-    draw_row(130, [(s["from_s"], s["to_s"], s["state"]) for s in segments], "camera saw")
-    for t in range(0, int(total) + 1):
-        cv2.line(img, (x(t), 185), (x(t), 192), (180, 180, 180), 1)
-        cv2.putText(img, f"{t}s", (x(t) - 8, 210), cv2.FONT_HERSHEY_SIMPLEX, 0.4, (180, 180, 180), 1, cv2.LINE_AA)
-    title = f"{verdict}  {record.get('contract', {}).get('id', '')}"
-    cv2.putText(img, title, (12, 34), cv2.FONT_HERSHEY_SIMPLEX, 0.8, _verdict_color(verdict), 2, cv2.LINE_AA)
-    return img
+# Older names, kept for anything that imported them from here.
+_verdict_color = verdict_color
+_planar_overlay = planar_overlay
+_light_timeline = light_timeline

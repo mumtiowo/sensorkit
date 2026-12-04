@@ -21,6 +21,30 @@ Kiroween 2026 · Skeleton Crew. One reusable skeleton, two applications:
 Both apps use `sensorkit/` unchanged. Each app is only firmware, a scene file
 and contract templates.
 
+## Ready-to-use measures
+
+Pick a measure for your hardware in `sensorkit.app.json`; no SensorKit code to write.
+
+| Measure | For |
+|---|---|
+| `planar_motion` | robot cars, carts |
+| `light_timing` | traffic lights, status LEDs |
+| `joint_angle` | servos, robot arms, pan-tilt, grippers |
+| `path_follow` | line followers, maze robots |
+| `tilt_balance` | self-balancing and walking robots |
+| `linear_position` | 3D printers, CNC, camera sliders, plotters |
+| `actuation` | solenoids, locks, gates, valves |
+| `zone_check` | sorters, conveyors, pick-and-place |
+| `color_timing` | RGB LEDs, WS2812 strips |
+| `liquid_level` | pumps, plant watering, dispensers |
+| `segment_display` | 7-segment displays, LED matrices |
+| `display_text` | OLED / LCD screens (OCR with Tesseract) |
+
+`planar_motion` and `light_timing` run on our real hardware. The other ten are
+tested on synthetic camera data, and three have virtual-rig demos in
+`examples/` (`servo-sweep`, `rgb-status`, `score-counter`). Settings and
+metrics for each: [docs/MEASURES.md](docs/MEASURES.md).
+
 ## How it works
 
 ```
@@ -75,7 +99,8 @@ python -m sensorkit upload phantom-getaway --target esp32 --port COM5
 |---|---|
 | `core/contract.py` | draft → locked contracts, ledger, tamper detection, versions |
 | `core/camera.py` | phone/webcam sources, ArUco detection, pixel → cm homography |
-| `core/measurement.py` | `planar_motion` and `light_timing`, each value with an uncertainty |
+| `core/measurement.py` | measure registry, `planar_motion` and `light_timing`, each value with an uncertainty |
+| `core/measures/` | the ready-to-use catalogue (marker, region and OCR measures) |
 | `core/verdict.py` | PASS only if the whole uncertainty interval is in range |
 | `core/firmware.py` | Arduino CLI / g++ builds, firmware hash, stale-build checks |
 | `core/runner.py` | capture, run, measure, judge, store |

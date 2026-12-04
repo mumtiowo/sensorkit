@@ -19,7 +19,8 @@ def free_port() -> int:
 def workspace(tmp_path, monkeypatch):
     """A scratch SensorKit workspace with its own apps copy and a free rig port."""
     port = free_port()
-    shutil.copytree(REPO / "apps", tmp_path / "apps", ignore=shutil.ignore_patterns("sk_generated.h", "build"))
+    for folder in ("apps", "examples"):
+        shutil.copytree(REPO / folder, tmp_path / folder, ignore=shutil.ignore_patterns("sk_generated.h", "build"))
     rig = (REPO / "sensorkit.rig.json").read_text(encoding="utf-8").replace("8765", str(port))
     (tmp_path / "sensorkit.rig.json").write_text(rig, encoding="utf-8")
     monkeypatch.setenv("SENSORKIT_ROOT", str(tmp_path))
