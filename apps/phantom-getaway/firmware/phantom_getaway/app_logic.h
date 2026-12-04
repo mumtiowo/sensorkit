@@ -19,6 +19,7 @@ enum State { IDLE, DRIVING, CALIBRATING, ARRIVED, STOPPED };
 static State state = IDLE;
 static unsigned long driveStart = 0;
 static unsigned long driveMs = 0;
+static bool kicking = false;
 
 static int clampPwm(long value) {
   if (value < -255) return -255;
@@ -51,7 +52,13 @@ bool app_run(int mode, long a, long b, long c, unsigned long now_ms) {
     car::driveStart = now_ms;
     car::state = car::DRIVING;
     sk_log("DRIVE_START", a);
-    car::setMotors(LEFT_PWM, RIGHT_PWM);
+    // runs 3b61/6764/d083: equal start for both wheels, then cruise PWMs (see KICK_MS).
+    car::kicking = KICK_MS > 0;
+    if (car::kicking) {
+      car::setMotors(KICK_PWM, KICK_PWM);
+    } else {
+      car::setMotors(LEFT_PWM, RIGHT_PWM);
+    }
     return true;
   }
 
@@ -70,13 +77,23 @@ bool app_run(int mode, long a, long b, long c, unsigned long now_ms) {
 
 void app_loop(unsigned long now_ms) {
   if (!car::moving()) return;
-  if (now_ms - car::driveStart < car::driveMs) return;
+  unsigned long elapsed = now_ms - car::driveStart;
+  if (elapsed < car::driveMs) {
+    if (car::kicking && elapsed >= KICK_MS) {
+      car::kicking = false;
+      sk_log("KICK_DONE", (long)elapsed);
+      car::setMotors(LEFT_PWM, RIGHT_PWM);
+    }
+    return;
+  }
+  car::kicking = false;
   car::setMotors(0, 0);
   sk_log(car::state == car::DRIVING ? "ARRIVED" : "CAL_DONE", (long)(now_ms - car::driveStart));
   car::state = car::ARRIVED;
 }
 
 void app_stop(unsigned long now_ms) {
+  car::kicking = false;
   car::setMotors(0, 0);
   if (car::moving()) {
     car::state = car::STOPPED;
