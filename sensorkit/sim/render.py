@@ -196,3 +196,82 @@ class LightRenderer(Renderer):
             glow = cv2.resize(small, (self.width, self.height), interpolation=cv2.INTER_LINEAR)
             img = cv2.addWeighted(img, 1.0, glow, 0.6, 0)
         return self.finish(img)
+
+
+# ---------------------------------------------------------------- measurement catalogue benches
+
+SEVEN_SEGMENT_CHARS = {
+    "0": "abcdef", "1": "bc", "2": "abdeg", "3": "abcdg", "4": "bcfg", "5": "acdfg",
+    "6": "acdefg", "7": "abc", "8": "abcdefg", "9": "abcdfg", "-": "g", " ": "",
+}
+
+
+class BenchRenderer(Renderer):
+    """A generic bench for the measurement catalogue: reference markers, a title and drawing helpers.
+
+    All positions are plane coordinates in cm with +y pointing to the top of the device.
+    """
+
+    def __init__(self, scene, bounds: tuple[float, float, float, float], title: str = "", **kw):
+        super().__init__(scene, world_bounds=bounds, **kw)
+        bg = self.floor((28, 22, 30))
+        if title:
+            x0, y0, x1, y1 = bounds
+            self.text(bg, title, (x0 + (x1 - x0) * 0.25, y1 - 1.0), 0.7, (150, 90, 200), 2)
+        self.draw_reference_markers(bg)
+        self.background = bg
+
+    def frame(self, draw=None) -> bytes:
+        img = self.background.copy()
+        if draw is not None:
+            draw(self, img)
+        return self.finish(img)
+
+    def arm(self, img, pivot, angle_rad: float, length: float, marker_id: int, marker_size: float, width: float = 3.0) -> None:
+        px, py = pivot
+        tip = (px + length * math.cos(angle_rad), py + length * math.sin(angle_rad))
+        mid = ((px + tip[0]) / 2, (py + tip[1]) / 2)
+        self.rect(img, mid[0], mid[1], length, width, angle_rad, (120, 110, 130))
+        self.poly(img, self.circle_points(px, py, width * 0.9), (60, 50, 70))
+        self.draw_marker(img, marker_id, tip[0], tip[1], angle_rad, marker_size)
+
+    def led(self, img, center, radius: float, bgr) -> None:
+        cx, cy = center
+        self.poly(img, self.circle_points(cx, cy, radius), bgr)
+
+    def seven_segment(self, img, digit: dict[str, Any], lit: str, on=(40, 40, 255), off=(35, 30, 55)) -> None:
+        """Draw one digit; ``lit`` names the lit segments, e.g. 'abc' for 7."""
+        from ..core.measures.regions import segment_points
+
+        w, h = float(digit["width_cm"]), float(digit["height_cm"])
+        cx, cy = digit["center"]
+        self.poly(img, [(cx - w / 2 - 1.2, cy - h / 2 - 1.2), (cx + w / 2 + 1.2, cy - h / 2 - 1.2),
+                        (cx + w / 2 + 1.2, cy + h / 2 + 1.2), (cx - w / 2 - 1.2, cy + h / 2 + 1.2)], (16, 14, 18))
+        thick = 0.18 * w
+        for name, (x, y) in segment_points(digit).items():
+            horizontal = name in "adg"
+            length = w * 0.8 if horizontal else h * 0.4
+            self.rect(img, x, y, length, thick, 0.0 if horizontal else math.pi / 2, on if name in lit else off)
+
+    def patch(self, img, patch: np.ndarray, box: tuple[float, float, float, float]) -> None:
+        """Paint an upright image patch into a plane rectangle (x0, y0, x1, y1)."""
+        x0, y0, x1, y1 = box
+        ph, pw = patch.shape[:2]
+        dst = self.to_image([(x0, y1), (x1, y1), (x1, y0), (x0, y0)])
+        M = cv2.getPerspectiveTransform(np.float32([[0, 0], [pw, 0], [pw, ph], [0, ph]]), np.float32(dst))
+        warped = cv2.warpPerspective(patch, M, (self.width, self.height), flags=cv2.INTER_LINEAR)
+        mask = cv2.warpPerspective(np.full((ph, pw), 255, np.uint8), M, (self.width, self.height), flags=cv2.INTER_LINEAR)
+        img[mask > 127] = warped[mask > 127]
+
+    def screen_text(self, img, box, text: str, fg=(230, 230, 230), bg=(10, 10, 10)) -> None:
+        x0, y0, x1, y1 = box
+        pw = 480
+        ph = max(40, int(pw * (y1 - y0) / (x1 - x0)))
+        patch = np.full((ph, pw, 3), bg, np.uint8)
+        if text:
+            scale = 1.0
+            (tw, th), _ = cv2.getTextSize(text, cv2.FONT_HERSHEY_SIMPLEX, scale, 2)
+            scale = min(1.6, 0.85 * pw / max(tw, 1), 0.6 * ph / max(th, 1))
+            (tw, th), _ = cv2.getTextSize(text, cv2.FONT_HERSHEY_SIMPLEX, scale, 2)
+            cv2.putText(patch, text, ((pw - tw) // 2, (ph + th) // 2), cv2.FONT_HERSHEY_SIMPLEX, scale, fg, 2, cv2.LINE_AA)
+        self.patch(img, patch, box)

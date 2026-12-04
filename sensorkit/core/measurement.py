@@ -1,5 +1,10 @@
 """Turn recorded camera frames into physical measurements.
 
+``measure(cfg, scene, capture)`` looks up the measurement type named in
+``cfg["type"]`` in the registry (``measure_base``) and runs it. This module
+defines the two original types, ``planar_motion`` and ``light_timing``; the
+ready-to-use catalogue in ``sensorkit/core/measures/`` registers the rest.
+
 Each measurement type returns the same structure::
 
     {
@@ -17,13 +22,27 @@ valid measurement means the behaviour was never observed.
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, field
 from typing import Any
 
 import cv2
 import numpy as np
 
-from .camera import Detector, Plane, decode, fit_plane, marker_pose
+from . import evidence_draw as draw
+from .camera import Plane, decode, fit_plane, marker_pose
+from .measure_base import (  # noqa: F401 - re-exported for apps, tests and older imports
+    Capture,
+    MeasureType,
+    _circular_median,
+    _detect_frames,
+    _frame_stats,
+    _metric,
+    _wrap,
+    all_types,
+    empty_result,
+    get_type,
+    register,
+    segment_states,
+)
 
 PLANAR_METRICS = {
     "distance_cm": "cm",
@@ -39,89 +58,23 @@ LIGHT_COMMON_METRICS = {"overlap_s": "s", "dark_s": "s", "cycle_s": "s", "sequen
 
 
 def known_metrics(cfg: dict[str, Any]) -> dict[str, str]:
-    kind = cfg.get("type")
-    if kind == "planar_motion":
-        return dict(PLANAR_METRICS)
-    if kind == "light_timing":
-        metrics = {f"{name}_s": "s" for name in cfg.get("lights", {})}
-        metrics.update(LIGHT_COMMON_METRICS)
-        return metrics
-    raise ValueError(f"Unknown measurement type {kind!r}")
-
-
-@dataclass
-class Capture:
-    """Everything recorded during one physical run."""
-
-    frames: list[tuple[float, bytes]]
-    t_run_start: float  # monotonic seconds, when the device accepted /run
-    t_run_end: float  # monotonic seconds, when the firmware reported it finished
-    device_log: list[dict[str, Any]] = field(default_factory=list)
-    run_args: dict[str, int] = field(default_factory=dict)
-
-
-def _metric(value: Any, uncertainty: float, unit: str) -> dict[str, Any]:
-    if isinstance(value, float):
-        value = round(value, 3)
-    return {"value": value, "uncertainty": round(float(uncertainty), 3), "unit": unit}
-
-
-def _wrap(angle: float) -> float:
-    return (angle + math.pi) % (2 * math.pi) - math.pi
-
-
-def _circular_median(angles: list[float]) -> float:
-    mean = math.atan2(sum(math.sin(a) for a in angles), sum(math.cos(a) for a in angles))
-    return mean + float(np.median([_wrap(a - mean) for a in angles]))
-
-
-def _detect_frames(frames: list[tuple[float, bytes]], scene: dict[str, Any]):
-    detector = Detector(scene.get("dictionary", "DICT_4X4_50"))
-    detections = []
-    images = {}
-    for index, (t, jpeg) in enumerate(frames):
-        image = decode(jpeg)
-        if index == 0:
-            images["first"] = image
-        images["last"] = image
-        detections.append((t, detector.detect(image), image if index == 0 else None))
-    return detections, images
+    return get_type(cfg.get("type")).metrics(cfg)
 
 
 def measure(cfg: dict[str, Any], scene: dict[str, Any], capture: Capture) -> dict[str, Any]:
+    measure_type = get_type(cfg.get("type"))
     if len(capture.frames) < 4:
-        return {
-            "type": cfg.get("type"),
-            "valid": False,
-            "problems": [f"Only {len(capture.frames)} camera frames were recorded"],
-            "warnings": [],
-            "metrics": {name: None for name in known_metrics(cfg)},
-            "intent_vs_observed": [],
-            "details": {},
-            "_images": {},
-        }
-    if cfg["type"] == "planar_motion":
-        return measure_planar_motion(cfg, scene, capture)
-    if cfg["type"] == "light_timing":
-        return measure_light_timing(cfg, scene, capture)
-    raise ValueError(f"Unknown measurement type {cfg['type']!r}")
-
-
-def _frame_stats(frames: list[tuple[float, bytes]]) -> dict[str, float]:
-    times = np.array([t for t, _ in frames])
-    intervals = np.diff(times) if len(times) > 1 else np.array([1.0])
-    median = float(np.median(intervals))
-    return {
-        "frames": int(len(times)),
-        # Frames can share a timestamp on a coarse clock; keep fps finite so it
-        # stays reportable and JSON-serialisable.
-        "fps": round(1.0 / median, 2) if median > 0 else 0.0,
-        "median_interval_s": median,
-        "max_gap_s": float(np.max(intervals)),
-    }
+        result = empty_result(cfg.get("type"), measure_type.metrics(cfg), [f"Only {len(capture.frames)} camera frames were recorded"])
+        result.pop("_samples")
+        return result
+    return measure_type.measure(cfg, scene, capture)
 
 
 # ---------------------------------------------------------------- planar motion
+
+
+def _planar_metrics(cfg: dict[str, Any]) -> dict[str, str]:
+    return dict(PLANAR_METRICS)
 
 
 def measure_planar_motion(cfg: dict[str, Any], scene: dict[str, Any], capture: Capture) -> dict[str, Any]:
@@ -244,7 +197,58 @@ def measure_planar_motion(cfg: dict[str, Any], scene: dict[str, Any], capture: C
     return result
 
 
+def _planar_images(measurement: dict[str, Any], record: dict[str, Any], verdict: str) -> dict[str, np.ndarray]:
+    images = measurement.get("_images") or {}
+    if "last" in images and measurement.get("_plane") is not None:
+        return {"overlay.png": draw.planar_overlay(images["last"], measurement, record, verdict)}
+    return {}
+
+
+def _planar_samples(measurement: dict[str, Any]):
+    samples = measurement.get("_samples") or []
+    t0 = samples[0][0]
+    rows = [[f"{t - t0:.3f}", f"{x:.2f}", f"{y:.2f}", f"{math.degrees(th):.2f}"] for t, x, y, th in samples]
+    return ["t_s", "x_cm", "y_cm", "heading_deg"], rows
+
+
+def _planar_observe(cfg, scene, plane, detections, images) -> dict[str, Any]:
+    out: dict[str, Any] = {"problems": []}
+    mid = int(cfg["marker_id"])
+    poses = [marker_pose(d[mid], plane) for d in detections if mid in d]
+    if not poses:
+        out["problems"].append(f"Object marker {mid} not visible.")
+        return out
+    out["object_pose"] = {
+        "x_cm": round(float(np.median([p[0] for p in poses])), 2),
+        "y_cm": round(float(np.median([p[1] for p in poses])), 2),
+        "heading_deg": round(math.degrees(float(np.median([p[2] for p in poses]))), 2),
+        "spread_cm": round(float(np.ptp([p[0] for p in poses]) + np.ptp([p[1] for p in poses])), 3),
+    }
+    return out
+
+
+register(
+    MeasureType(
+        name="planar_motion",
+        summary="Position, sideways drift and heading of a marker that moves on a flat surface.",
+        used_for="robot cars, carts, anything that drives from A to B",
+        metrics=_planar_metrics,
+        measure=measure_planar_motion,
+        images=_planar_images,
+        samples=_planar_samples,
+        observe=_planar_observe,
+        summary_details=("start_pose", "end_pose"),
+    )
+)
+
+
 # ---------------------------------------------------------------- light timing
+
+
+def _light_metrics(cfg: dict[str, Any]) -> dict[str, str]:
+    metrics = {f"{name}_s": "s" for name in cfg.get("lights", {})}
+    metrics.update(LIGHT_COMMON_METRICS)
+    return metrics
 
 
 def _light_masks(plane: Plane, lights: dict[str, Any], shape: tuple[int, int]) -> dict[str, np.ndarray]:
@@ -265,36 +269,6 @@ def _state_name(state: frozenset[str], order: list[str]) -> str:
     if not state:
         return "dark"
     return "+".join(name for name in order if name in state)
-
-
-def segment_states(
-    times: list[float], states: list[frozenset[str]], min_segment_s: float
-) -> list[tuple[frozenset[str], float, float]]:
-    """Run-length encode per-frame states into (state, t_start, t_end) segments.
-
-    Each frame's state holds from the midpoint with the previous frame to the
-    midpoint with the next. Segments shorter than ``min_segment_s`` are merged
-    into the preceding segment (single-frame glitches).
-    """
-    if not times:
-        return []
-    bounds = [times[0]] + [(a + b) / 2 for a, b in zip(times, times[1:])] + [times[-1]]
-    segments: list[list[Any]] = []
-    for i, state in enumerate(states):
-        if segments and segments[-1][0] == state:
-            segments[-1][2] = bounds[i + 1]
-        else:
-            segments.append([state, bounds[i], bounds[i + 1]])
-    cleaned: list[list[Any]] = []
-    for seg in segments:
-        if cleaned and (seg[2] - seg[1]) < min_segment_s:
-            cleaned[-1][2] = seg[2]
-            continue
-        if cleaned and cleaned[-1][0] == seg[0]:
-            cleaned[-1][2] = seg[2]
-            continue
-        cleaned.append(seg)
-    return [(s, a, b) for s, a, b in cleaned]
 
 
 def measure_light_timing(cfg: dict[str, Any], scene: dict[str, Any], capture: Capture) -> dict[str, Any]:
@@ -419,3 +393,43 @@ def measure_light_timing(cfg: dict[str, Any], scene: dict[str, Any], capture: Ca
         )
     result["valid"] = True
     return result
+
+
+def _light_images(measurement: dict[str, Any], record: dict[str, Any], verdict: str) -> dict[str, np.ndarray]:
+    if measurement.get("valid"):
+        return {"timeline.png": draw.light_timeline(measurement, record, verdict)}
+    return {}
+
+
+def _light_samples(measurement: dict[str, Any]):
+    samples = measurement.get("_samples") or []
+    t0 = samples[0][0]
+    return ["t_s", "lit"], [[f"{t - t0:.3f}", state] for t, state in samples]
+
+
+def _light_observe(cfg, scene, plane, detections, images) -> dict[str, Any]:
+    masks = _light_masks(plane, cfg["lights"], images[0].shape[:2])
+    value = cv2.cvtColor(images[-1], cv2.COLOR_BGR2HSV)[:, :, 2]
+    return {
+        "light_brightness": {name: round(float(cv2.mean(value, mask=mask)[0]), 1) for name, mask in masks.items()},
+        "note": f"Lights above {cfg.get('lit_threshold', 150)} count as lit when a light never changes during a run.",
+    }
+
+
+register(
+    MeasureType(
+        name="light_timing",
+        summary="How long each light is on, overlaps, dark time and the order the lights came on.",
+        used_for="traffic lights, status LEDs, signal lamps",
+        metrics=_light_metrics,
+        measure=measure_light_timing,
+        images=_light_images,
+        samples=_light_samples,
+        observe=_light_observe,
+        summary_details=("observed_sequence", "expected_sequence"),
+    )
+)
+
+
+# The ready-to-use catalogue registers itself on import.
+from . import measures  # noqa: E402,F401

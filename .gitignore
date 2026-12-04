@@ -4,6 +4,7 @@
 # Generated at compile time: firmware hash and Wi-Fi credentials
 sk_generated.h
 apps/*/firmware/*/build/
+examples/*/firmware/*/build/
 
 # Local toolchains
 .tools/

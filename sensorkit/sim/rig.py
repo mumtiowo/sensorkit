@@ -31,7 +31,7 @@ import numpy as np
 
 from ..core.config import load_app, load_rig
 from .physics import DriveParams, LightModule, Trajectory, simulate_drive
-from .render import CarRenderer, LightRenderer
+from .render import BenchRenderer, CarRenderer, LightRenderer
 
 
 class VirtualDevice:
@@ -214,6 +214,117 @@ class LightDevice(VirtualDevice):
         return self.renderer.frame(lit)
 
 
+BENCH_BOUNDS = (-6, -6, 66, 46)
+
+
+class ServoDevice(VirtualDevice):
+    """A hobby servo arm. Channel 0 is the pulse width in microseconds; the arm slews towards
+    the angle that pulse means for *this* servo (``pulse_range_us``), not what the firmware assumes."""
+
+    def __init__(self, app: str, workdir: Path, app_cfg: dict[str, Any], sim_cfg: dict[str, Any]):
+        super().__init__(app, workdir)
+        meas = app_cfg["measurement"]
+        self.pivot = tuple(float(v) for v in meas["pivot"])
+        self.zero = math.radians(float(meas.get("zero_deg", 0.0)))
+        self.marker_id, self.marker_size = int(meas["marker_id"]), float(meas.get("marker_size_cm", 5))
+        self.arm_cm = float(sim_cfg.get("arm_cm", 18))
+        self.us_min, self.us_max = (float(v) for v in sim_cfg.get("pulse_range_us", [500, 2500]))
+        self.slew = float(sim_cfg.get("slew_deg_s", 400))
+        self.rest = 90.0
+        self.renderer = BenchRenderer(app_cfg["scene"], BENCH_BOUNDS, app_cfg.get("title", app).upper(), seed=int(sim_cfg.get("seed", 5)))
+
+    def angle_for(self, pulse_us: int) -> float | None:
+        if pulse_us <= 0:
+            return None  # no pulse: the servo holds where it is
+        return min(180.0, max(0.0, (pulse_us - self.us_min) / (self.us_max - self.us_min) * 180.0))
+
+    def on_boot(self) -> None:
+        for e in self.boot_events:
+            if e["type"] == "out" and e["ch"] == 0 and self.angle_for(e["v"]) is not None:
+                self.rest = self.angle_for(e["v"])
+
+    def angle_now(self) -> float:
+        if self.t0 is None:
+            return self.rest
+        elapsed = self.elapsed_ms()
+        angle, target, last = self.rest, None, 0.0
+        for e in self.events:
+            if e["type"] != "out" or e["ch"] != 0 or e["t"] > elapsed:
+                continue
+            angle = self._slew(angle, target, (e["t"] - last) / 1000.0)
+            target, last = self.angle_for(e["v"]), float(e["t"])
+        return self._slew(angle, target, (elapsed - last) / 1000.0)
+
+    def _slew(self, angle: float, target: float | None, dt: float) -> float:
+        if target is None:
+            return angle
+        step = self.slew * max(dt, 0.0)
+        return target if abs(target - angle) <= step else angle + math.copysign(step, target - angle)
+
+    def on_run_start(self) -> None:
+        self.rest = self.angle_now()
+
+    def frame(self) -> bytes:
+        with self.lock:
+            angle = math.radians(self.angle_now())
+        return self.renderer.frame(lambda r, img: r.arm(img, self.pivot, self.zero + angle, self.arm_cm, self.marker_id, self.marker_size))
+
+
+class RgbDevice(VirtualDevice):
+    """An RGB LED on channels 0, 1, 2. ``swap_red_green`` models an LED whose first two legs are G, R."""
+
+    OFF = (35, 30, 40)
+
+    def __init__(self, app: str, workdir: Path, app_cfg: dict[str, Any], sim_cfg: dict[str, Any]):
+        super().__init__(app, workdir)
+        self.region = next(iter(app_cfg["measurement"]["regions"].values()))
+        self.swap = bool(sim_cfg.get("swap_red_green", False))
+        self.renderer = BenchRenderer(app_cfg["scene"], BENCH_BOUNDS, app_cfg.get("title", app).upper(), seed=int(sim_cfg.get("seed", 6)))
+
+    def color(self) -> tuple[int, int, int]:
+        levels = self.levels()
+        first, second, blue = (max(0, min(255, levels.get(ch, 0))) for ch in (0, 1, 2))
+        red, green = (second, first) if self.swap else (first, second)
+        if not (red or green or blue):
+            return self.OFF
+        return (max(blue, self.OFF[0]), max(green, self.OFF[1]), max(red, self.OFF[2]))
+
+    def frame(self) -> bytes:
+        with self.lock:
+            bgr = self.color()
+        radius = float(self.region.get("radius_cm", 2.0)) * 1.5
+        return self.renderer.frame(lambda r, img: r.led(img, self.region["center"], radius, bgr))
+
+
+class SegmentDevice(VirtualDevice):
+    """A one-digit 7-segment display on channels 0..6. ``reversed`` models a module wired g..a."""
+
+    def __init__(self, app: str, workdir: Path, app_cfg: dict[str, Any], sim_cfg: dict[str, Any]):
+        super().__init__(app, workdir)
+        self.digit = app_cfg["measurement"]["digits"][0]
+        self.reversed = bool(sim_cfg.get("reversed", False))
+        self.renderer = BenchRenderer(app_cfg["scene"], BENCH_BOUNDS, app_cfg.get("title", app).upper(), seed=int(sim_cfg.get("seed", 8)))
+
+    def lit(self) -> str:
+        levels = self.levels()
+        order = "gfedcba" if self.reversed else "abcdefg"
+        return "".join(order[ch] for ch in range(7) if levels.get(ch, 0))
+
+    def frame(self) -> bytes:
+        with self.lock:
+            lit = self.lit()
+        return self.renderer.frame(lambda r, img: r.seven_segment(img, self.digit, lit))
+
+
+DEVICE_KINDS = {
+    "car": CarDevice,
+    "lights": LightDevice,
+    "servo": ServoDevice,
+    "rgb": RgbDevice,
+    "segments": SegmentDevice,
+}
+
+
 class Rig:
     def __init__(self, root: Path, profile: str = "virtual"):
         rig = load_rig(root, profile)
@@ -224,12 +335,9 @@ class Rig:
         for app, sim_cfg in (sim.get("apps") or {}).items():
             app_cfg = load_app(root, app)
             kind = sim_cfg.get("kind")
-            if kind == "car":
-                self.devices[app] = CarDevice(app, self.workdir, app_cfg, sim_cfg)
-            elif kind == "lights":
-                self.devices[app] = LightDevice(app, self.workdir, app_cfg, sim_cfg)
-            else:
-                raise ValueError(f"Unknown sim kind {kind!r} for {app}")
+            if kind not in DEVICE_KINDS:
+                raise ValueError(f"Unknown sim kind {kind!r} for {app}. Available: {sorted(DEVICE_KINDS)}")
+            self.devices[app] = DEVICE_KINDS[kind](app, self.workdir, app_cfg, sim_cfg)
 
 
 def make_handler(rig: Rig):

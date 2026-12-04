@@ -1,0 +1,39 @@
+{
+  "name": "rgb-status",
+  "title": "RGB Status",
+  "description": "Example for the color_timing measure: an RGB status LED must show red, green and blue for one second each. SensorKit names the colour the camera sees.",
+  "firmware": {
+    "sketch": "firmware/rgb_status",
+    "fqbn": "esp32:esp32:esp32",
+    "tunables": "firmware/rgb_status/app_config.h",
+    "behaviour": "firmware/rgb_status/app_logic.h",
+    "modes": {
+      "0": "self-test: a = number of red-green-blue cycles"
+    }
+  },
+  "scene": {
+    "dictionary": "DICT_4X4_50",
+    "reference_marker_size_cm": 6,
+    "reference_markers": {
+      "0": [0, 0],
+      "1": [60, 0],
+      "2": [60, 40],
+      "3": [0, 40]
+    }
+  },
+  "measurement": {
+    "type": "color_timing",
+    "regions": {
+      "status": {"center": [30, 20], "radius_cm": 2.0}
+    },
+    "expected_sequence": ["red", "green", "blue"],
+    "repeat_sequence_by_run_arg": true,
+    "min_brightness": 120,
+    "min_saturation": 70,
+    "timing_uncertainty_s": 0.08,
+    "min_segment_s": 0.2,
+    "pre_roll_s": 0.8,
+    "post_roll_s": 1.0,
+    "max_run_s": 20
+  }
+}

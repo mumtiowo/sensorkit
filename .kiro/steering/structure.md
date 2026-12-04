@@ -26,3 +26,6 @@ Firmware conventions for every app:
 - Tunable numbers live in `app_config.h` as `#define`s.
 - A new app needs: a sketch implementing the `sk_hal.h` interface, a
   `sensorkit.app.json` choosing an existing measurement type, and contract templates.
+- `examples/<name>/` holds small demos of the measurement catalogue
+  (`sensorkit/core/measures/`, documented in `docs/MEASURES.md`). They work like
+  apps but are not the two Skeleton Crew applications.

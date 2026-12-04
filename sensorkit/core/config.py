@@ -49,17 +49,28 @@ def _read_json(path: Path) -> dict[str, Any]:
         raise ConfigError(f"Invalid JSON in {path}: {exc}") from exc
 
 
+# Applications live in apps/. Small demos of the measurement catalogue live in
+# examples/ and work exactly like apps; a name in apps/ wins if both exist.
+APP_FOLDERS = ("apps", "examples")
+
+
 def app_dir(root: Path, app: str) -> Path:
     if not app or "/" in app or "\\" in app or app.startswith("."):
         raise ConfigError(f"Invalid app name: {app!r}")
-    return root / "apps" / app
+    for folder in APP_FOLDERS:
+        candidate = root / folder / app
+        if (candidate / APP_FILE).exists():
+            return candidate
+    return root / APP_FOLDERS[0] / app
 
 
-def list_apps(root: Path) -> list[str]:
-    apps_root = root / "apps"
-    if not apps_root.exists():
-        return []
-    return sorted(p.name for p in apps_root.iterdir() if (p / APP_FILE).exists())
+def list_apps(root: Path, folders: tuple[str, ...] = APP_FOLDERS) -> list[str]:
+    names: set[str] = set()
+    for folder in folders:
+        base = root / folder
+        if base.exists():
+            names.update(p.name for p in base.iterdir() if (p / APP_FILE).exists())
+    return sorted(names)
 
 
 def load_app(root: Path, app: str) -> dict[str, Any]:

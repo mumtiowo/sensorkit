@@ -1,0 +1,39 @@
+{
+  "name": "servo-sweep",
+  "title": "Servo Sweep",
+  "description": "Example for the joint_angle measure: a hobby servo arm must reach 0, 90, 180 and 90 degrees. SensorKit measures the real arm angle at each step.",
+  "firmware": {
+    "sketch": "firmware/servo_sweep",
+    "fqbn": "esp32:esp32:esp32",
+    "tunables": "firmware/servo_sweep/app_config.h",
+    "behaviour": "firmware/servo_sweep/app_logic.h",
+    "modes": {
+      "0": "test sweep: a = number of sweeps (0 -> 90 -> 180 -> 90 degrees each)"
+    }
+  },
+  "scene": {
+    "dictionary": "DICT_4X4_50",
+    "reference_marker_size_cm": 6,
+    "reference_markers": {
+      "0": [0, 0],
+      "1": [60, 0],
+      "2": [60, 40],
+      "3": [0, 40]
+    }
+  },
+  "measurement": {
+    "type": "joint_angle",
+    "marker_id": 4,
+    "marker_size_cm": 5,
+    "pivot": [30, 10],
+    "zero_deg": 0,
+    "direction": "ccw",
+    "target_event": "TARGET",
+    "angle_uncertainty_deg": 1.0,
+    "position_uncertainty_cm": 0.3,
+    "settle_s": 0.4,
+    "pre_roll_s": 0.8,
+    "post_roll_s": 1.0,
+    "max_run_s": 20
+  }
+}

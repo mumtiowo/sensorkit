@@ -1,0 +1,13 @@
+{
+  "contract_id": "rgb-self-test",
+  "title": "Red, green, blue for one second each",
+  "description": "One self-test cycle: the status LED shows red, then green, then blue, one second each, and never a wrong colour.",
+  "run": {"mode": 0, "a": 1},
+  "requirements": [
+    {"metric": "sequence_ok", "equals": true},
+    {"metric": "red_s", "expected": 1.0, "tolerance": 0.25},
+    {"metric": "green_s", "expected": 1.0, "tolerance": 0.25},
+    {"metric": "blue_s", "expected": 1.0, "tolerance": 0.25},
+    {"metric": "wrong_color_s", "max": 0.2}
+  ]
+}

@@ -146,7 +146,7 @@ def observe(root: Path, app: str, profile: str | None = None, frames: int = 6) -
     Use it to set up the camera, and to check accuracy by placing the object at
     positions measured with a tape and comparing.
     """
-    from .camera import Detector, decode, fit_plane, marker_pose
+    from .camera import Detector, decode, fit_plane
     from .config import load_app
 
     app_cfg = load_app(root, app)
@@ -174,37 +174,22 @@ def observe(root: Path, app: str, profile: str | None = None, frames: int = 6) -
     if plane is None:
         return out
     out["reference_size_error_cm"] = round(plane.reference_size_error_cm, 3)
-    if cfg["type"] == "planar_motion":
-        mid = int(cfg["marker_id"])
-        poses = [marker_pose(d[mid], plane) for d in detections if mid in d]
-        if not poses:
-            out["problems"].append(f"Object marker {mid} not visible.")
-        else:
-            import math
-
-            import numpy as np
-
-            out["object_pose"] = {
-                "x_cm": round(float(np.median([p[0] for p in poses])), 2),
-                "y_cm": round(float(np.median([p[1] for p in poses])), 2),
-                "heading_deg": round(math.degrees(float(np.median([p[2] for p in poses]))), 2),
-                "spread_cm": round(float(np.ptp([p[0] for p in poses]) + np.ptp([p[1] for p in poses])), 3),
-            }
-    else:
-        from .measurement import _light_masks
-
-        import cv2
-
-        masks = _light_masks(plane, cfg["lights"], images[0].shape[:2])
-        value = cv2.cvtColor(images[-1], cv2.COLOR_BGR2HSV)[:, :, 2]
-        out["light_brightness"] = {name: round(float(cv2.mean(value, mask=mask)[0]), 1) for name, mask in masks.items()}
-        out["note"] = f"Lights above {cfg.get('lit_threshold', 150)} count as lit when a light never changes during a run."
+    measure_type = measurement.get_type(cfg["type"])
+    if measure_type.observe is not None:
+        extra = measure_type.observe(cfg, scene, plane, detections, images)
+        out["problems"] += extra.pop("problems", [])
+        out.update(extra)
     return out
 
 
 def summarize(record: dict[str, Any], folder: Path | None = None) -> dict[str, Any]:
     m = record.get("measurement", {})
     v = record.get("verdict", {})
+    detail_keys = ["start_pose", "end_pose", "observed_sequence", "expected_sequence"]
+    try:
+        detail_keys += [k for k in measurement.get_type(m.get("type")).summary_details if k not in detail_keys]
+    except ValueError:
+        pass
     out = {
         "run_id": record["run_id"],
         "verdict": v.get("verdict"),
@@ -214,7 +199,7 @@ def summarize(record: dict[str, Any], folder: Path | None = None) -> dict[str, A
         "intent_vs_observed": m.get("intent_vs_observed", []),
         "problems": m.get("problems", []),
         "warnings": m.get("warnings", []),
-        "details": {k: m.get("details", {}).get(k) for k in ("start_pose", "end_pose", "observed_sequence", "expected_sequence") if m.get("details", {}).get(k) is not None},
+        "details": {k: m.get("details", {}).get(k) for k in detail_keys if m.get("details", {}).get(k) is not None},
         "firmware_hash": record.get("firmware", {}).get("device_hash"),
         "evidence": record.get("evidence_files", []),
     }

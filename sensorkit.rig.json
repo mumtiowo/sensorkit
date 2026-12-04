@@ -19,6 +19,23 @@
             "kind": "lights",
             "active_low": true,
             "seed": 11
+          },
+          "servo-sweep": {
+            "kind": "servo",
+            "pulse_range_us": [500, 2500],
+            "slew_deg_s": 400,
+            "arm_cm": 18,
+            "seed": 5
+          },
+          "rgb-status": {
+            "kind": "rgb",
+            "swap_red_green": true,
+            "seed": 6
+          },
+          "score-counter": {
+            "kind": "segments",
+            "reversed": true,
+            "seed": 8
           }
         }
       },
@@ -32,6 +49,21 @@
         "haunted-crossing": {
           "device_url": "http://127.0.0.1:8765/dev/haunted-crossing",
           "camera": "http://127.0.0.1:8765/cam/haunted-crossing/shot.jpg",
+          "fps": 20
+        },
+        "servo-sweep": {
+          "device_url": "http://127.0.0.1:8765/dev/servo-sweep",
+          "camera": "http://127.0.0.1:8765/cam/servo-sweep/shot.jpg",
+          "fps": 20
+        },
+        "rgb-status": {
+          "device_url": "http://127.0.0.1:8765/dev/rgb-status",
+          "camera": "http://127.0.0.1:8765/cam/rgb-status/shot.jpg",
+          "fps": 20
+        },
+        "score-counter": {
+          "device_url": "http://127.0.0.1:8765/dev/score-counter",
+          "camera": "http://127.0.0.1:8765/cam/score-counter/shot.jpg",
           "fps": 20
         }
       }

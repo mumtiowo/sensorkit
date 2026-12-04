@@ -22,7 +22,7 @@ def main() -> int:
     except json.JSONDecodeError:
         event = {}
     text = json.dumps(event) if event else raw
-    match = re.search(r"apps[\\/]+([a-z0-9-]+)[\\/]+firmware", text)
+    match = re.search(r"(?:apps|examples)[\\/]+([a-z0-9-]+)[\\/]+firmware", text)
     if not match:
         return 0
     app = match.group(1)

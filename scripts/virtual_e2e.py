@@ -42,7 +42,8 @@ def free_port() -> int:
 
 
 def make_workspace(dest: Path, port: int) -> Path:
-    shutil.copytree(REPO / "apps", dest / "apps", ignore=shutil.ignore_patterns("sk_generated.h"))
+    for folder in ("apps", "examples"):
+        shutil.copytree(REPO / folder, dest / folder, ignore=shutil.ignore_patterns("sk_generated.h"))
     rig = (REPO / "sensorkit.rig.json").read_text(encoding="utf-8").replace("8765", str(port))
     (dest / "sensorkit.rig.json").write_text(rig, encoding="utf-8")
     return dest
