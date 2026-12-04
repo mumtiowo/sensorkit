@@ -37,7 +37,7 @@
     "drive": {
       "type": "differential_drive",
       "track_width_cm": 13,
-      "levels": [200, 150],
+      "levels": [180, 140],
       "duration_ms": 1500,
       "base_pwm": 180
     }
