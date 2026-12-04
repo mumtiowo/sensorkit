@@ -21,6 +21,36 @@ Kiroween 2026 · Skeleton Crew. One reusable skeleton, two applications:
 Both apps use `sensorkit/` unchanged. Each app is only firmware, a scene file
 and contract templates.
 
+## Real-hardware results
+
+On 4 December 2026 we ran Phantom Getaway on a scrap build: an ESP32 and two DC
+motors on a cardboard chassis, with a bent left wheel and a USB tether, filmed
+by a phone camera overhead. The locked contract `pg-drive-60` v1 asks for
+60 ± 4 cm forward, 0 ± 4 cm sideways and 0 ± 8° heading.
+
+| Run | Firmware | Distance | Sideways | Heading | Verdict |
+|---|---|---|---|---|---|
+| First-draft firmware, `20261204-191229-test-pg-drive-60-3df9` | `3f7c5c499727` | 24.5 ± 2.1 cm | +5.4 ± 2.1 cm | +25.5 ± 3.8° | FAIL |
+| Best run, `20261204-192503-test-pg-drive-60-3b61` | `9807a1e5313c` | 61.3 ± 2.0 cm | −1.4 ± 2.0 cm | +5.4 ± 3.8° | INCONCLUSIVE |
+| `20261204-192740-test-pg-drive-60-d083` | `9807a1e5313c` | 61.5 ± 2.3 cm | −8.9 ± 2.3 cm | −0.2 ± 5.3° | FAIL |
+| `20261204-193016-test-pg-drive-60-5352` | `66230ce46a3f` | 58.5 ± 2.1 cm | −7.7 ± 2.1 cm | +1.0 ± 3.7° | FAIL |
+
+Sideways: positive means left of the line, negative means right.
+
+We tested on real scrap hardware. The loop took the car from 24.5 cm forward
+and 25.5° off course to 61.3 cm forward and 1.4 cm off the line. No run has
+reached PASS yet. The first-draft firmware logged `ARRIVED` while the car had
+stopped 24.5 cm from the start. The best run is INCONCLUSIVE because its heading
+interval (5.4 ± 3.8°) crosses the 8° limit. Run
+`20261204-192648-test-pg-drive-60-6764` was also INCONCLUSIVE (61.4 cm, −3.2 cm,
+3.4°), this time on sideways drift. The two runs after it FAILED on sideways
+drift, so the result does not repeat reliably yet.
+
+In total there were 12 test runs and 4 calibration runs. The verdicts were
+0 PASS, 3 INCONCLUSIVE and 9 FAIL; in 2 of the FAILs the car did not move. The
+whole loop ran inside a Kiro chat with the `hardware-fixer` agent: measure,
+diagnose a motor imbalance, change the calibration, compile, upload, rerun.
+
 ## Ready-to-use measures
 
 Pick a measure for your hardware in `sensorkit.app.json`; no SensorKit code to write.
@@ -40,8 +70,9 @@ Pick a measure for your hardware in `sensorkit.app.json`; no SensorKit code to w
 | `segment_display` | 7-segment displays, LED matrices |
 | `display_text` | OLED / LCD screens (OCR with Tesseract) |
 
-`planar_motion` and `light_timing` are used by our two apps. The other ten are
-tested on synthetic camera data, and three have virtual-rig demos in
+`planar_motion` (Phantom Getaway) is the only measure with real-hardware runs so
+far. `light_timing` (Haunted Crossing) has run only on the virtual rig. The
+other ten are tested on synthetic camera data, and three have virtual-rig demos in
 `examples/` (`servo-sweep`, `rgb-status`, `score-counter`). Settings and
 metrics for each: [docs/MEASURES.md](docs/MEASURES.md).
 

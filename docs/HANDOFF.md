@@ -22,7 +22,7 @@ its own code passed.
 
 The one thing the demo must prove:
 
-> Kiro writes code → real hardware fails → SensorKit measures the failure → Kiro fixes the code → real hardware passes the same locked test.
+> Kiro writes code → real hardware fails → SensorKit measures the failure → Kiro fixes the code → the same locked test runs again on real hardware, until SensorKit returns PASS.
 
 **Skeleton Crew** asks for one reusable skeleton and two distinct apps built on it:
 - `apps/phantom-getaway`: a robot car that must drive 100 cm straight into a garage. SensorKit measures distance, sideways drift and heading.
@@ -52,9 +52,9 @@ Both apps use `sensorkit/` without changing it.
 | # | Task | Priority |
 |---|---|---|
 | T1 | Set up the repo on your machine and run the virtual rehearsal | Must |
-| T2 | Connect SensorKit to Kiro and run the loop **inside a Kiro chat** (not tested yet) | Must |
-| T3 | Build, wire and bring up the real car and traffic light | Must |
-| T4 | Real FAIL → FIX → PASS on both apps | Must (at least one app) |
+| T2 | **Done.** Connect SensorKit to Kiro and run the loop **inside a Kiro chat**. Virtual rig on 3 Dec (`docs/KIRO_CHAT_RUN_LOG.md`); real car on 4 Dec with the `hardware-fixer` agent (README, "Real-hardware results") | Must |
+| T3 | Build, wire and bring up the real car and traffic light. **Car done** (12 test runs and 4 calibration runs on 4 Dec). Traffic light still open: no Haunted Crossing runs are recorded | Must |
+| T4 | Real FAIL → FIX → PASS on both apps. **Open:** the car's best run (`20261204-192503-test-pg-drive-60-3b61`) is INCONCLUSIVE, not PASS, and the two runs after the next one FAILED on sideways drift (−8.9 cm, −7.7 cm) | Must (at least one app) |
 | T5 | Record and upload the demo video (under 3 min, public on YouTube) | Must |
 | T6 | Push a public GitHub repo with `.kiro/` and the license visible | Must |
 | T7 | Finish the Kiro usage write-up and the Devpost text | Must |
