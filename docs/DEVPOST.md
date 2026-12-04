@@ -17,7 +17,7 @@ real car with different numbers, use the real numbers in both places.
 | `/.kiro` at the root, not gitignored | yes: specs, hooks, steering, agents, settings | `.kiro/` |
 | 2 separate folders for 2 apps | yes | `apps/phantom-getaway`, `apps/haunted-crossing` |
 | All source, assets, instructions | yes: README quick start, hardware test plan, marker specs | `README.md`, `docs/HARDWARE_TEST_PLAN.md` |
-| URL to working app | use the GitHub URL; judges run the virtual rig (no boards, no login) | README "Quick start" |
+| URL to working app | `https://mumtiowo.github.io/sensorkit/tryout/` (interactive replay, works in any browser). Enable it once: GitHub → Settings → Pages → Deploy from branch `main`, folder `/docs`. Full local run: README "Quick start" | `docs/tryout/` |
 | Text description | below | |
 | Demo video < 3 min, public on YouTube, real device, no copyrighted music | TODO(team) | |
 | How Kiro was used | `docs/KIRO_USAGE.md` | |

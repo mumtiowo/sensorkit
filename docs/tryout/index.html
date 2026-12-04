@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SensorKit · Try the loop</title>
+<meta name="description" content="Step through a recorded SensorKit session: Kiro writes firmware, a camera measures what the hardware did, and SensorKit decides PASS or FAIL.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 3c-4.4 0-7 3.2-7 7.4V20l2.3-1.6L9.6 20l2.4-1.6 2.4 1.6 2.3-1.6L19 20v-9.6C19 6.2 16.4 3 12 3Z' fill='%23a47cff'/%3E%3C/svg%3E">
+<link rel="preload" href="fonts/ibm-plex-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <svg class="logo" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c-4.4 0-7 3.2-7 7.4V20l2.3-1.6L9.6 20l2.4-1.6 2.4 1.6 2.3-1.6L19 20v-9.6C19 6.2 16.4 3 12 3Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><circle cx="9.5" cy="10.5" r="1.2" fill="currentColor"/><circle cx="14.5" cy="10.5" r="1.2" fill="currentColor"/></svg>
+    <span class="name">SensorKit</span>
+    <span class="tag">Kiro writes the firmware. The camera decides whether it works.</span>
+  </div>
+  <nav class="apps" aria-label="Choose an app">
+    <button type="button" class="app-tab" data-app="phantom-getaway" aria-pressed="true">Phantom Getaway <span>robot car</span></button>
+    <button type="button" class="app-tab" data-app="haunted-crossing" aria-pressed="false">Haunted Crossing <span>traffic light</span></button>
+  </nav>
+</header>
+
+<main class="layout">
+  <section class="stage" aria-label="Bench camera">
+    <div class="stage-head">
+      <h1 id="stage-title">Virtual rig camera</h1>
+      <span id="stage-badge" class="badge">Idle</span>
+    </div>
+    <div class="camera">
+      <img id="frame" src="media/car-trial-1/000.jpg" alt="Overhead camera view of the bench" width="640" height="360">
+      <canvas id="overlay" width="640" height="360" aria-hidden="true"></canvas>
+      <div id="trial" class="trial" hidden></div>
+    </div>
+    <div class="transport">
+      <button type="button" id="play" class="icon-btn" aria-label="Play" disabled>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path id="play-icon" d="M8 5v14l11-7z" fill="currentColor"/></svg>
+      </button>
+      <input type="range" id="scrub" min="0" max="0" value="0" step="1" aria-label="Recording position" disabled>
+      <span id="clock" class="clock">0.0 s</span>
+    </div>
+    <div id="readout" class="readout"></div>
+  </section>
+
+  <aside class="agent" aria-label="Kiro agent">
+    <div class="agent-head">
+      <span class="agent-name">hardware-fixer</span>
+      <span class="agent-meta">Kiro custom agent · SensorKit MCP</span>
+    </div>
+    <ol id="log" class="log" aria-live="polite"></ol>
+    <div class="composer">
+      <p id="hint" class="hint"></p>
+      <div class="composer-row">
+        <button type="button" id="restart" class="ghost">Start over</button>
+        <button type="button" id="next" class="primary">Start</button>
+      </div>
+    </div>
+  </aside>
+</main>
+
+<footer class="about">
+  <p>Run it yourself: <code>pip install -e ".[dev]"</code>, <code>python -m sensorkit sim</code>, <code>python scripts/virtual_e2e.py</code>. Source and docs on <a href="https://github.com/mumtiowo/sensorkit">GitHub</a>.</p>
+</footer>
+
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

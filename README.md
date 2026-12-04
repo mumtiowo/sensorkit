@@ -57,6 +57,15 @@ Developer: "drive 100 cm into the garage"
   -> Kiro calibrates, edits app_config.h, uploads, reruns the SAME contract -> PASS
 ```
 
+## Try it in your browser
+
+**[Step through a recorded session](https://mumtiowo.github.io/sensorkit/tryout/)**:
+approve the test, watch the car miss the garage, see the camera's numbers next
+to what the firmware believed, follow the calibration and the fix, and watch the
+same locked test pass. The traffic light is there too. Everything on the page
+is SensorKit's recorded output from the virtual rig (`docs/tryout/`, re-record
+with `python scripts/record_tryout.py`).
+
 ## Quick start (virtual hardware, no boards needed)
 
 Requirements: Python 3.10+, a C++ compiler (`g++`; on Windows MSYS2/MinGW).
